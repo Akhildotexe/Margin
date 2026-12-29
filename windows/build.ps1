@@ -70,12 +70,19 @@ Write-Host 'Inno present' (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC
 $framework = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319"
 $speech = Get-ChildItem "$env:WINDIR/Microsoft.NET/assembly/GAC_MSIL/System.Speech/*/System.Speech.dll" | Select-Object -First 1
 if (!$speech) { throw 'System.Speech is required to build text-to-speech.' }
-Invoke-Program "$framework/csc.exe" @('/nologo','/optimize+','/platform:x64',"/out:$runtime/MarginDesktop.exe",'/r:System.Web.dll','/r:System.Management.dll',"/r:$($speech.FullName)","$repo/windows/MarginDesktop.cs")
+Invoke-Program "$framework/csc.exe" @('/nologo','/optimize+','/platform:x64',"/out:$runtime\MarginDesktop.exe",'/r:System.Web.dll','/r:System.Management.dll',"/r:$($speech.FullName)","$repo\windows\MarginDesktop.cs")
 
-$env:MARGIN_DESKTOP_TEST = "$runtime/MarginDesktop.exe"
+$package = "$WorkDir\Smoke"
+$icon = "$package\resources\app\resources\win32"
+New-Item -ItemType Directory $icon | Out-Null
+Copy-Item "$repo\source\code-oss\resources\win32\code.ico" $icon
+Copy-Item "$runtime\MarginDesktop.exe" "$package\Margin.exe"
+New-Item -ItemType Directory $release | Out-Null
+. "$repo\windows\package.ps1"
+Remove-Item "$release\Margin*" -Force
+$env:MARGIN_DESKTOP_TEST = "$runtime\MarginDesktop.exe"
 Push-Location "$repo/source"
 Invoke-Program npm.cmd @('ci','--prefix','code-oss/extensions/margin-tutor','--include=dev','--ignore-scripts')
 Invoke-Program node.exe @('--test',"$repo/windows/runtime-test.mjs",'margin/tests/*.test.mjs')
 Pop-Location
-New-Item -ItemType Directory $release | Out-Null
 'passed' | Out-File "$release/verification.txt"
