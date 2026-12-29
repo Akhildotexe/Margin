@@ -8,6 +8,8 @@ export interface GuideStep {
 	title: string;
 	explanation: string;
 	action: string;
+	/** The exact code to type for this step; shown beside the line, never inserted by the tutor. */
+	code: string;
 	target: 'code' | 'explorer' | 'search' | 'sourceControl' | 'debug' | 'extensions' | 'terminal' | 'problems';
 	line: number;
 	endLine: number;
@@ -29,12 +31,18 @@ export function parseGuidance(text: string): GuideResult {
 		if (!item || typeof item !== 'object' || !targetNames.has(String(item.target)) || typeof item.title !== 'string' || typeof item.explanation !== 'string' || typeof item.action !== 'string') { throw new Error('The tutor returned an incomplete step.'); }
 		return {
 			title: string(item.title, 120), explanation: string(item.explanation, 1600), action: string(item.action, 500),
-			target: item.target as GuideStep['target'], line: Number.isInteger(item.line) ? Number(item.line) : 0,
+			code: codeText(item.code), target: item.target as GuideStep['target'], line: Number.isInteger(item.line) ? Number(item.line) : 0,
 			endLine: Number.isInteger(item.endLine) ? Number(item.endLine) : Number(item.line) || 0,
 			quote: string(item.quote, 300), check: item.check === 'run' ? 'run' : item.target !== 'code' ? 'click' : 'edit', hint: string(item.hint, 1000)
 		};
 	});
 	return { title: string(data.title, 160), steps, completed: data.completed === true, reason: string(data.reason, 1200) };
+}
+
+/** Code is plain text for the learner to type: fences are stripped, size is bounded, and it is never executed. */
+export function codeText(value: unknown): string {
+	if (typeof value !== 'string') { return ''; }
+	return value.replace(/^\s*```[^\n]*\n?/, '').replace(/\n?```\s*$/, '').replace(/\s+$/, '').split('\n').slice(0, 6).join('\n').slice(0, 400);
 }
 
 /** A quote must match the claimed line or one unique line; ambiguous anchors are never guessed. */

@@ -2,58 +2,102 @@
  *  Copyright (c) Microsoft Corporation. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
-.monaco-editor .margin-teaching-line { background: color-mix(in srgb, var(--vscode-editorInfo-foreground) 5%, transparent); }
-.monaco-editor .margin-teaching-gutter { border-left: 2px solid color-mix(in srgb, var(--vscode-editorInfo-foreground) 70%, transparent); border-radius: 2px; }
-.monaco-editor .margin-teaching-gutter::after { content: ''; display: block; width: 4px; height: 4px; margin: 6px 0 0 -3px; border-radius: 50%; background: var(--vscode-editorInfo-foreground); animation: margin-anchor-settle 420ms cubic-bezier(.16,1,.3,1) 1; }
+
+/* Source anchor: a rounded outline marks the target line, the way a guide circles a control. */
+.monaco-editor .margin-teaching-line { border-radius: 6px; background: color-mix(in srgb, var(--vscode-textLink-foreground) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vscode-textLink-foreground) 42%, transparent); }
+.monaco-editor .margin-teaching-gutter { border-left: 2px solid var(--vscode-textLink-foreground); border-radius: 2px; margin-left: 3px; }
+
+/* Pointer: a small cursor rests just after the line and glides to the next target. */
+.margin-pointer { position: absolute; z-index: 21; width: 22px; height: 22px; pointer-events: none; color: var(--vscode-textLink-foreground); filter: drop-shadow(0 1px 1.5px color-mix(in srgb, var(--vscode-widget-shadow, #000) 55%, transparent)); transform-origin: 6px 4px; }
+.margin-pointer.hidden { display: none; }
+.margin-pointer svg { width: 22px; height: 22px; display: block; }
+.margin-pointer path { fill: currentColor; stroke: color-mix(in srgb, var(--vscode-editor-background) 70%, #fff); stroke-width: 1.3; stroke-linejoin: round; }
+.margin-pointer-ring { position: absolute; left: -7px; top: -9px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; opacity: 0; }
+
+/* Card */
 .margin-hint {
-	--margin-accent: var(--vscode-textLink-foreground); --margin-radius: 20px;
+	--margin-accent: var(--vscode-textLink-foreground); --margin-radius: 16px;
 	position: absolute; box-sizing: border-box; z-index: 20;
-	color: var(--vscode-editorWidget-foreground); font: 13px/20px -apple-system, BlinkMacSystemFont, var(--vscode-font-family);
-	border-radius: var(--margin-radius); isolation: isolate;
+	color: var(--vscode-editorWidget-foreground); font: 13px/19px -apple-system, BlinkMacSystemFont, var(--vscode-font-family);
+	border-radius: var(--margin-radius); isolation: isolate; transition: opacity 160ms ease-out;
 }
+.margin-hint.yield { opacity: .22; pointer-events: none; }
 .margin-hint [hidden] { display: none !important; }
-.margin-hint-surface { position: absolute; inset: 0; z-index: -1; border-radius: inherit; transform-origin: top left;
-	border: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 12%, transparent);
-	background: color-mix(in srgb, var(--vscode-editorWidget-background) 96%, transparent);
-	box-shadow: 0 12px 32px color-mix(in srgb, var(--vscode-widget-shadow, #000) 32%, transparent), 0 2px 6px color-mix(in srgb, var(--vscode-widget-shadow, #000) 20%, transparent), inset 0 1px 0 color-mix(in srgb, var(--vscode-editorWidget-foreground) 5%, transparent);
-	backdrop-filter: blur(18px); }
+.margin-hint-surface { position: absolute; inset: 0; z-index: -1; border-radius: inherit; transform-origin: top right;
+	border: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 10%, transparent);
+	background: color-mix(in srgb, var(--vscode-editorWidget-background) 90%, transparent);
+	box-shadow: 0 16px 40px color-mix(in srgb, var(--vscode-widget-shadow, #000) 36%, transparent), 0 2px 6px color-mix(in srgb, var(--vscode-widget-shadow, #000) 22%, transparent), inset 0 1px 0 color-mix(in srgb, var(--vscode-editorWidget-foreground) 6%, transparent);
+	backdrop-filter: blur(22px) saturate(140%); }
 .margin-hint.opaque .margin-hint-surface { background: var(--vscode-editorWidget-background); backdrop-filter: none; }
 .margin-hint-content { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; border-radius: inherit; }
-.margin-hint-header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 4px 16px; flex-shrink: 0; }
-.margin-hint-identity { font-size: 11px; font-weight: 600; color: var(--vscode-descriptionForeground); white-space: nowrap; }
-.margin-hint-mark { width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; position: relative; background: color-mix(in srgb, var(--margin-accent) 12%, transparent); color: var(--margin-accent); }
-.margin-hint-mark::before { content: ''; position: absolute; inset: 5px; border: 1.5px solid currentColor; border-radius: 50%; }
-.margin-hint-mark::after { content: ''; position: absolute; width: 3px; height: 3px; border-radius: 50%; top: 4px; right: 4px; background: currentColor; }
-.margin-hint-mark svg { width: 20px; height: 20px; display: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.margin-hint-header { display: flex; align-items: center; gap: 7px; padding: 10px 10px 2px 14px; flex-shrink: 0; min-height: 24px; }
+.margin-hint-mark { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--margin-accent) 14%, transparent); color: var(--margin-accent); }
+.margin-hint-spark { font-size: 11px; line-height: 1; }
+.margin-hint-mark svg { width: 18px; height: 18px; display: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .margin-hint.success { --margin-accent: var(--vscode-testing-iconPassed); }
-.margin-hint.success .margin-hint-mark::before, .margin-hint.success .margin-hint-mark::after { display: none; }
+.margin-hint.success .margin-hint-spark { display: none; }
 .margin-hint.success .margin-hint-mark svg { display: block; }
-.margin-hint.success .margin-hint-mark path { stroke-dasharray: 22; stroke-dashoffset: 0; animation: margin-check 320ms cubic-bezier(.25,1,.5,1) 1; }
+.margin-hint.success .margin-hint-mark path { stroke-dasharray: 22; stroke-dashoffset: 0; animation: margin-check 360ms cubic-bezier(.25,1,.5,1) 1; }
+.margin-hint-identity { font-size: 11px; font-weight: 600; letter-spacing: .1px; color: var(--vscode-descriptionForeground); white-space: nowrap; }
+.margin-hint-dots { display: flex; align-items: center; gap: 4px; }
+.margin-hint-dot { width: 5px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 22%, transparent); transition: width 220ms cubic-bezier(.22,1,.36,1), background-color 220ms ease-out; }
+.margin-hint-dot.done { background: color-mix(in srgb, var(--margin-accent) 65%, transparent); }
+.margin-hint-dot.active { width: 14px; background: var(--margin-accent); }
+.margin-hint-checking { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--vscode-descriptionForeground); white-space: nowrap; }
+.margin-hint-checking::before { content: ''; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 20%, transparent); border-top-color: var(--margin-accent); animation: margin-spin 900ms linear infinite; }
+.margin-hint.pending .margin-hint-body, .margin-hint.pending .margin-hint-footer { opacity: .72; }
 .margin-hint button { appearance: none; font: inherit; border: 0; cursor: pointer; color: inherit; background: transparent; padding: 0; transition: background-color 130ms ease-out, color 130ms ease-out, transform 100ms cubic-bezier(.2,.8,.2,1); }
 .margin-hint button:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
 .margin-hint button:active { transform: scale(.96); }
 .margin-hint .margin-hint-icon { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; color: var(--vscode-descriptionForeground); flex-shrink: 0; }
 .margin-hint .margin-hint-icon:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
-.margin-hint .margin-hint-location { font-size: 11px; margin-left: auto; padding: 2px 6px; border-radius: 6px; white-space: nowrap; color: var(--vscode-descriptionForeground); }
-.margin-hint .margin-hint-location:hover { color: var(--margin-accent); background: color-mix(in srgb, var(--margin-accent) 8%, transparent); }
-.margin-hint-body { padding: 4px 16px 0; overflow: auto; min-height: 0; scrollbar-width: thin; overflow-wrap: anywhere; }
-.margin-hint-title { display: block; font-size: 13px; line-height: 20px; font-weight: 600; margin: 0 0 6px; }
-.margin-hint-body p { margin: 0; font-size: 13px; line-height: 20px; font-weight: 400; white-space: normal; }
-.margin-hint-body .margin-hint-explanation { margin-top: 12px; padding-top: 12px; color: var(--vscode-descriptionForeground); border-top: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 8%, transparent); }
-.margin-hint-footer { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 12px 12px 16px; }
-.margin-hint .margin-hint-button { border-radius: 999px; padding: 4px 10px; font-size: 11px; line-height: 20px; color: var(--vscode-foreground); background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 6%, transparent); white-space: nowrap; }
-.margin-hint .margin-hint-button:hover { background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 12%, transparent); }
-.margin-hint .margin-hint-button.primary { color: var(--margin-accent); background: color-mix(in srgb, var(--margin-accent) 10%, transparent); }
-.margin-hint .margin-hint-button.primary:hover { background: color-mix(in srgb, var(--margin-accent) 18%, transparent); }
+.margin-hint .margin-hint-location { font-size: 11px; margin-left: auto; padding: 1px 8px; border-radius: 999px; white-space: nowrap; color: var(--vscode-descriptionForeground); background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 6%, transparent); }
+.margin-hint .margin-hint-location:hover { color: var(--margin-accent); background: color-mix(in srgb, var(--margin-accent) 12%, transparent); }
+.margin-hint.docked .margin-hint-location { color: var(--margin-accent); }
+.margin-hint-body { padding: 6px 14px 0; overflow: auto; min-height: 0; scrollbar-width: thin; overflow-wrap: anywhere; }
+.margin-hint-title { display: block; font-size: 13px; line-height: 19px; font-weight: 600; margin: 0 0 4px; }
+.margin-hint-body p { margin: 0; font-size: 13px; line-height: 19px; font-weight: 400; white-space: normal; }
+.margin-hint-code { margin: 10px 0 0; border-radius: 10px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 9%, transparent); background: color-mix(in srgb, var(--vscode-textCodeBlock-background) 85%, transparent); }
+.margin-hint-code-header { display: flex; align-items: center; justify-content: space-between; padding: 3px 4px 0 10px; font-size: 10px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--vscode-descriptionForeground); }
+.margin-hint-code pre { margin: 0; padding: 4px 10px 9px; font: 12px/18px var(--vscode-editor-font-family, Menlo, monospace); color: var(--vscode-editor-foreground); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.margin-hint .margin-hint-copy { width: 22px; height: 22px; }
+.margin-hint .margin-hint-copy.codicon-check { color: var(--vscode-testing-iconPassed); }
+.margin-hint-body .margin-hint-explanation { margin-top: 10px; padding-top: 10px; color: var(--vscode-descriptionForeground); border-top: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 8%, transparent); }
+.margin-hint-footer { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 10px 12px 14px; }
+.margin-hint .margin-hint-button { border-radius: 999px; padding: 3px 11px; font-size: 11.5px; line-height: 20px; color: var(--vscode-foreground); background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 7%, transparent); white-space: nowrap; }
+.margin-hint .margin-hint-button:hover { background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 13%, transparent); }
+.margin-hint .margin-hint-button.primary { color: var(--margin-accent); background: color-mix(in srgb, var(--margin-accent) 12%, transparent); }
+.margin-hint .margin-hint-button.primary:hover { background: color-mix(in srgb, var(--margin-accent) 20%, transparent); }
 .margin-hint .margin-hint-button.quiet { margin-left: auto; background: transparent; color: var(--vscode-descriptionForeground); }
 .margin-hint.folded { --margin-radius: 999px; }
-.margin-hint .margin-hint-pill { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 36px; padding: 6px 12px; border-radius: inherit; font-size: 11px; line-height: 20px; }
-.margin-hint-pill::before { content: ''; width: 5px; height: 5px; background: var(--margin-accent); margin-right: 8px; border-radius: 50%; }
-.margin-hint-pill:hover { background: color-mix(in srgb, var(--margin-accent) 6%, transparent); }
-.hc-black .margin-hint-surface, .hc-light .margin-hint-surface { background: var(--vscode-editorWidget-background); border-color: var(--vscode-contrastBorder); backdrop-filter: none; box-shadow: none; }
+.margin-hint .margin-hint-pill { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 32px; padding: 5px 12px; border-radius: inherit; font-size: 11px; line-height: 20px; white-space: nowrap; }
+.margin-hint-pill::before { content: ''; width: 6px; height: 6px; background: var(--margin-accent); margin-right: 8px; border-radius: 50%; }
+.margin-hint-pill:hover { background: color-mix(in srgb, var(--margin-accent) 8%, transparent); }
+
+/* Ask pill: the docked way in, always at the top of the source. */
+.margin-pill { position: absolute; z-index: 19; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 9px 0 10px; border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 10%, transparent);
+	background: color-mix(in srgb, var(--vscode-editorWidget-background) 88%, transparent); backdrop-filter: blur(18px) saturate(140%);
+	box-shadow: 0 6px 18px color-mix(in srgb, var(--vscode-widget-shadow, #000) 26%, transparent);
+	color: var(--vscode-editorWidget-foreground); font: 11.5px/16px -apple-system, BlinkMacSystemFont, var(--vscode-font-family); cursor: pointer; appearance: none; white-space: nowrap;
+	transition: background-color 130ms ease-out, border-color 130ms ease-out, transform 100ms cubic-bezier(.2,.8,.2,1); }
+.margin-pill:hover { border-color: color-mix(in srgb, var(--vscode-textLink-foreground) 45%, transparent); background: color-mix(in srgb, var(--vscode-editorWidget-background) 96%, transparent); }
+.margin-pill:active { transform: scale(.97); }
+.margin-pill:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.margin-pill.hidden { display: none; }
+.margin-pill-glyph { display: inline-flex; align-items: center; justify-content: center; width: 10px; height: 10px; font-size: 11px; line-height: 1; color: var(--vscode-textLink-foreground); }
+.margin-pill.watching .margin-pill-glyph { width: 7px; height: 7px; border-radius: 50%; background: var(--vscode-testing-iconPassed); }
+.margin-pill.paused .margin-pill-glyph { width: 7px; height: 7px; border-radius: 50%; background: var(--vscode-descriptionForeground); }
+.margin-pill.thinking .margin-pill-glyph { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 20%, transparent); border-top-color: var(--vscode-textLink-foreground); animation: margin-spin 900ms linear infinite; }
+.margin-pill.offline .margin-pill-glyph { color: var(--vscode-descriptionForeground); }
+.margin-key { font: 10px/14px -apple-system, BlinkMacSystemFont, var(--vscode-font-family); padding: 0 4px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 16%, transparent); background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 6%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--vscode-editorWidget-foreground) 10%, transparent); color: var(--vscode-descriptionForeground); }
+.margin-key[hidden] { display: none; }
+
+/* High contrast, motion and transparency preferences */
+.hc-black .margin-hint-surface, .hc-light .margin-hint-surface, .hc-black .margin-pill, .hc-light .margin-pill { background: var(--vscode-editorWidget-background); border-color: var(--vscode-contrastBorder); backdrop-filter: none; box-shadow: none; }
 .hc-black .margin-hint-button, .hc-light .margin-hint-button { outline: 1px solid var(--vscode-contrastBorder); }
-@keyframes margin-anchor-settle { from { opacity: 0; transform: scale(2); } to { opacity: 1; transform: scale(1); } }
 @keyframes margin-check { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
-.monaco-reduce-motion .margin-hint *, .monaco-reduce-motion .margin-teaching-gutter::after { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .margin-hint *, .monaco-editor .margin-teaching-gutter::after { animation: none !important; transition: none !important; } }
-@media (prefers-reduced-transparency: reduce) { .margin-hint-surface { background: var(--vscode-editorWidget-background); backdrop-filter: none; } }
+@keyframes margin-spin { to { transform: rotate(360deg); } }
+.monaco-reduce-motion .margin-hint *, .monaco-reduce-motion .margin-pill * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .margin-hint *, .margin-pill * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .margin-hint-surface, .margin-pill { background: var(--vscode-editorWidget-background); backdrop-filter: none; } }

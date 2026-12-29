@@ -2,7 +2,7 @@
 	"name": "margin-tutor",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "3.2.0",
+	"version": "3.3.0",
 	"publisher": "margin",
 	"license": "MIT",
 	"engines": {
@@ -47,6 +47,12 @@
 				"icon": "$(lightbulb)"
 			},
 			{
+				"command": "margin.ask",
+				"title": "%ask%",
+				"category": "Margin",
+				"icon": "$(sparkle)"
+			},
+			{
 				"command": "margin.review",
 				"title": "%review%",
 				"category": "Margin",
@@ -57,6 +63,11 @@
 				"title": "%guide%",
 				"category": "Margin",
 				"icon": "$(compass)"
+			},
+			{
+				"command": "margin.skipStep",
+				"title": "%skipStep%",
+				"category": "Margin"
 			},
 			{
 				"command": "margin.explain",
@@ -98,6 +109,11 @@
 		],
 		"keybindings": [
 			{
+				"command": "margin.ask",
+				"key": "ctrl+alt+j",
+				"mac": "cmd+alt+j"
+			},
+			{
 				"command": "margin.review",
 				"key": "ctrl+alt+h",
 				"mac": "cmd+alt+h",
@@ -125,17 +141,21 @@
 		"menus": {
 			"editor/title": [
 				{
-					"command": "margin.run",
+					"command": "margin.ask",
 					"group": "navigation@0",
 					"when": "resourceScheme == file"
 				},
 				{
-					"command": "margin.review",
+					"command": "margin.run",
 					"group": "navigation@1",
 					"when": "resourceScheme == file"
 				}
 			],
 			"editor/context": [
+				{
+					"command": "margin.ask",
+					"group": "margin@0"
+				},
 				{
 					"command": "margin.explain",
 					"group": "margin@1"
@@ -194,6 +214,7 @@
 			"window.commandCenter": true,
 			"editor.minimap.enabled": true,
 			"editor.fontSize": 14,
+			"editor.inlayHints.enabled": "offUnlessPressed",
 			"terminal.integrated.fontSize": 13,
 			"chat.disableAIFeatures": true
 		}

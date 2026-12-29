@@ -6,8 +6,16 @@
 <link rel="stylesheet" href="{{style}}"><title>Margin Tutor</title>
 </head>
 <body>
-<header><div class="identity"><span class="spark" aria-hidden="true">✦</span><strong>Margin</strong><span class="muted">Tutor</span></div><button id="settings-toggle" class="icon-button" title="Tutor settings" aria-label="Tutor settings">⚙</button></header>
-<div class="context-bar"><span id="file-label">Open a source file</span><button id="live" class="quiet" aria-pressed="true"><span class="dot"></span>Watching</button></div>
+<header>
+<div class="identity"><span class="spark" aria-hidden="true">✦</span><strong>Margin</strong></div>
+<div class="header-right"><button id="live" class="status-pill" aria-pressed="true"><span class="dot"></span><span id="live-label">Watching</span></button><button id="settings-toggle" class="icon-button" title="Tutor settings" aria-label="Tutor settings">⚙</button></div>
+</header>
+<form id="ask-form" class="ask">
+<span class="ask-spark" aria-hidden="true">✦</span>
+<label class="sr-only" for="ask-input">What do you want to do?</label>
+<input id="ask-input" type="text" placeholder="What do you want to do?" autocomplete="off" spellcheck="false">
+<button type="submit" id="ask-send" title="Walk me through it (Enter)" aria-label="Walk me through it">→</button>
+</form>
 <p id="live-status" class="live-status" role="status"></p>
 <main id="scroll-area">
 <section id="settings" hidden aria-label="Tutor settings">
@@ -16,16 +24,42 @@
 <div class="button-row"><button id="login" data-command="login">Sign in with ChatGPT</button><button data-command="reconnect" class="secondary">Reconnect Pi</button><button id="cancel-login" data-command="cancelLogin" class="secondary" hidden>Cancel sign-in</button></div>
 <form id="auth-form" hidden><label id="auth-label" for="auth-value">Complete sign-in</label><input id="auth-value" type="password" autocomplete="off"><button type="submit">Continue</button></form>
 <label for="model">Model</label><select id="model"></select><label for="effort">Thinking effort</label><select id="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option></select><button id="save-settings">Save settings</button>
-<p class="muted small">Live feedback shares the current file, its diagnostics, your goal, and attached text with your chosen model. Pause Watching to stop automatic reviews. The tutor cannot edit files or run commands.</p>
+<p class="muted small">Live help shares the current file, its diagnostics, your goal, and attached text with your chosen model. Pause Watching to stop automatic reviews. The tutor cannot edit files or run commands.</p>
 </section>
-<section id="goal-section"><div class="section-heading"><h2>Your learning goal</h2><button id="edit-goal" class="quiet">Edit</button></div><p id="goal-text" class="goal-text"></p><form id="goal-form" hidden><label class="sr-only" for="goal-input">Assignment or learning goal</label><textarea id="goal-input" rows="5" placeholder="What are you trying to build or learn? Paste your assignment here."></textarea><button type="submit">Set learning goal</button></form><div id="references"></div><button data-command="attach" class="quiet attach">＋ Attach assignment or reference</button></section>
-<section id="welcome"><div class="welcome-icon" aria-hidden="true">✦</div><h1>Keep coding.<br>I’m right here.</h1><p class="muted">Set your goal once, then work in the editor. When you pause, a small hint appears beside your code. I’ll follow your edits and check your progress as you go.</p><button data-command="guide" class="wide">Start a guided lesson</button><button data-command="tour" class="secondary wide">Show me around the editor</button><div class="starter-links"><button data-command="lab" class="quiet">Open your Lab 8-2</button><button data-command="openFolder" class="quiet">Open a project…</button></div></section>
-<section id="lesson" hidden aria-label="Guided lesson"><div class="section-heading"><h2 id="lesson-title"></h2><button data-command="end" class="quiet" title="End this lesson">End</button></div><ol id="steps"></ol><p id="stale" class="notice" hidden>Keep coding. I’ll check your change when you pause.</p><div class="button-row"><button id="show-step" data-command="show">Show me</button><button id="check-step" data-command="check" class="secondary">Check now</button></div><div class="button-row"><button data-command="hint" class="quiet">Give me a hint</button><button data-command="speak" class="quiet">Read aloud</button></div></section>
-<section id="observation" hidden aria-label="Live observation"><div class="section-heading"><h2>While you’re coding</h2><span class="small muted">Live feedback</span></div><strong id="observation-title"></strong><p id="observation-text"></p><p id="observation-action" class="next-action"></p><div class="button-row"><button data-command="show" class="secondary">Show me</button><button data-command="guide" class="quiet">Walk me through it</button></div></section>
+<section id="walkthrough" hidden aria-label="Walkthrough" class="card">
+<div class="section-heading"><h2 id="lesson-title"></h2><button data-command="end" class="quiet" title="End this walkthrough">End</button></div>
+<div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+<ol id="steps"></ol>
+<p id="stale" class="notice" hidden></p>
+<div class="button-row"><button id="show-step" data-command="show">Point at it</button><button id="check-step" data-command="check" class="secondary">Check now</button><button data-command="skip" class="quiet">Skip</button></div>
+<div class="button-row"><button data-command="hint" class="quiet">More specific hint</button><button data-command="speak" class="quiet">Read aloud</button></div>
+</section>
+<section id="observation" hidden aria-label="Current hint" class="card">
+<div class="section-heading"><h2>Beside your code</h2><span id="observation-line" class="chip"></span></div>
+<strong id="observation-title"></strong><p id="observation-action" class="next-action"></p><pre id="observation-code" class="code" hidden></pre><p id="observation-text" class="muted small"></p>
+<div class="button-row"><button data-command="show" class="secondary">Point at it</button><button data-command="guide" class="quiet">Walk me through it</button></div>
+</section>
+<section id="goal-section"><div class="section-heading"><h2>Your goal</h2><button id="edit-goal" class="quiet">Edit</button></div><p id="goal-text" class="goal-text"></p><form id="goal-form" hidden><label class="sr-only" for="goal-input">Assignment or learning goal</label><textarea id="goal-input" rows="4" placeholder="What are you trying to build or learn? Paste your assignment here."></textarea><button type="submit">Set goal</button></form><div id="references"></div><button data-command="attach" class="quiet attach">＋ Attach assignment or reference</button></section>
+<section id="welcome">
+<h1>Stuck? Just ask.</h1>
+<p class="muted">Type what you want to do above, or press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>J</kbd> while you code. I’ll point at the exact line and show you what to write, one step at a time, and check each step as you go.</p>
+<div class="shortcuts">
+<div class="shortcut"><span>Ask how to do something</span><span class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>J</kbd></span></div>
+<div class="shortcut"><span>Review my code</span><span class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd></span></div>
+<div class="shortcut"><span>Guide me through the goal</span><span class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>G</kbd></span></div>
+<div class="shortcut"><span>Run this file</span><span class="keys"><kbd>⌘</kbd><kbd>R</kbd></span></div>
+</div>
+<div class="button-row"><button data-command="tour" class="secondary">Show me around the editor</button></div>
+<div class="starter-links"><button data-command="lab" class="quiet">Open your Lab 8-2</button><button data-command="openFolder" class="quiet">Open a project…</button></div>
+</section>
 <div id="notice" class="notice" role="status" hidden></div><div id="error" class="error" role="alert" hidden></div>
 <section id="conversation" aria-label="Conversation"></section>
 <div id="busy" class="busy" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="busy-text"></span><button data-command="stop" class="quiet">Stop</button></div>
 </main>
-<footer><div class="quick-actions"><button data-command="review" class="quiet" title="Review current code (⌥⌘H)">Review code</button><button data-command="guide" class="quiet">Guide me</button><button id="run" data-command="run" class="quiet" title="Run current file (⌘R)">▷ Run</button></div><details id="ask"><summary>Ask a question</summary><form id="chat-form"><label for="question" class="sr-only">Ask your tutor</label><textarea id="question" rows="3" placeholder="Ask about your code…" aria-label="Ask your tutor"></textarea><div class="composer-bottom"><span class="small muted">Hints also appear in the editor</span><button id="send" type="submit" title="Send message (Enter)">Send ↑</button></div></form></details><div class="footer-status"><span id="connection-dot" class="dot"></span><button data-command="settings" id="model-label" class="quiet small">Connecting Pi…</button><button data-command="clearChat" class="quiet small" title="Clear conversation">Clear</button></div></footer>
+<footer>
+<div class="quick-actions"><button data-command="review" class="quiet" title="Review current code (⌥⌘H)">Review code</button><button data-command="guide" class="quiet" title="Guide me through my goal (⌥⌘G)">Guide me</button><button id="run" data-command="run" class="quiet" title="Run current file (⌘R)">▷ Run</button></div>
+<details id="ask"><summary>Ask a question instead</summary><form id="chat-form"><label for="question" class="sr-only">Ask your tutor</label><textarea id="question" rows="3" placeholder="Ask about your code…" aria-label="Ask your tutor"></textarea><div class="composer-bottom"><span class="small muted">Answers here; steps appear beside your code</span><button id="send" type="submit" title="Send message (Enter)">Send ↑</button></div></form></details>
+<div class="footer-status"><span id="connection-dot" class="dot"></span><button data-command="settings" id="model-label" class="quiet small">Connecting Pi…</button><button data-command="clearChat" class="quiet small" title="Clear conversation">Clear</button></div>
+</footer>
 <script nonce="{{nonce}}" src="{{script}}"></script>
 </body></html>

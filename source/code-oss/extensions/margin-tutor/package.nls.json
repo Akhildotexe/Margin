@@ -1,9 +1,9 @@
 {
 	"displayName": "Margin Tutor",
-	"description": "A tutor inside the real workbench. Contextual hints, precise code annotations, and hands-on guided steps powered by Pi and your Codex subscription.",
+	"description": "A tutor inside the real workbench. Ask how to do something and Margin points at the exact line, shows you what to write, and follows your edits step by step, powered by Pi and your Codex subscription.",
 	"viewTitle": "Tutor",
 	"trustDescription": "Tutoring works in restricted mode; running code requires a trusted workspace.",
-	"open": "Open Tutor", "review": "Review My Code", "guide": "Guide Me Step by Step", "explain": "Explain Selection",
+	"open": "Open Tutor", "ask": "Ask Margin How To…", "review": "Review My Code", "guide": "Guide Me Step by Step", "skipStep": "Skip the Current Step", "explain": "Explain Selection",
 	"setGoal": "Set Learning Goal", "run": "Run Current File", "tour": "Show Me Around the Workbench", "toggleLive": "Pause or Resume Live Guidance", "settings": "Tutor Settings", "openLab": "Open Original Lab 8-2",
 	"liveDescription": "After you pause, offer a small in-editor hint and automatically check changes in guided lessons. Shares active code, selection, goal, diagnostics, and recent Margin run output with Codex through Pi. The tutor never edits or executes code for you.",
 	"modelDescription": "Codex subscription model to use through Pi.",
