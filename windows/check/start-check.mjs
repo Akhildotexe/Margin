@@ -8,8 +8,8 @@ const root=resolve(process.argv[2]), out=resolve(process.argv[3]);
 const {planProject}=await import(pathToFileURL(join(root,'extensions/margin-tutor/src/starter.ts')));
 const colors=JSON.parse(await readFile(join(root,'extensions/theme-defaults/themes/margin-night.json'),'utf8')).colors;
 const css=Object.entries(colors).map(([k,v])=>'--vscode-'+k.replaceAll('.','-')+':'+v+';').join('');
-await build({bundle:true,loader:{'.png':'dataurl','.ttf':'dataurl'},platform:'browser',outdir:out,stdin:{resolveDir:join(root,'src/vs/workbench/contrib/margin/browser'),contents:`
-import '../../../../base/browser/ui/codicons/codicon/codicon.css';
+await build({bundle:true,nodePaths:[join(import.meta.dirname,'node_modules')],loader:{'.png':'dataurl','.ttf':'dataurl'},platform:'browser',outdir:out,stdin:{resolveDir:join(root,'src/vs/workbench/contrib/margin/browser'),contents:`
+import '@vscode/codicons/dist/codicon.css';
 import './margin.css';
 import {MarginAgents} from './marginAgents.ts';
 import './marginIcons.css';
