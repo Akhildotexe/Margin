@@ -1,0 +1,215 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* The custom window and the full settings editor share a curved silhouette. */
+.monaco-workbench .monaco-modal-editor-block:has(.settings-editor) :is(.modal-editor-part, .modal-editor-shadow) {
+	border-radius: 26px;
+}
+.monaco-workbench .part.editor.modal-editor-part:has(.settings-editor) {
+	clip-path: inset(0 round 26px);
+}
+.monaco-workbench .settings-editor :is(.monaco-inputbox, .monaco-select-box, .suggest-input-container, .settings-header-widget .monaco-editor) {
+	border-radius: 12px;
+}
+
+.monaco-workbench .margin-settings {
+	--ink: var(--vscode-editor-foreground);
+	--panel: var(--vscode-editor-background);
+	--muted: color-mix(in srgb, var(--vscode-descriptionForeground) 82%, var(--ink));
+	--tint: color-mix(in srgb, var(--ink) 7%, transparent);
+	--line: color-mix(in srgb, var(--ink) 10%, transparent);
+	--link: var(--vscode-textLink-foreground);
+	--selected: color-mix(in srgb, var(--margin-buddy) 19%, transparent);
+	box-sizing: border-box;
+	position: fixed;
+	inset: 0;
+	margin: auto;
+	padding: 0;
+	width: min(824px, 96vw);
+	height: min(568px, 94vh);
+	max-width: none;
+	max-height: none;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 30px;
+	background: var(--panel);
+	color: var(--ink);
+	font: inherit;
+	font-size: 14px;
+	line-height: 1.4;
+	box-shadow: 0 24px 90px #02091959, 0 4px 14px #01051722;
+	color-scheme: light;
+	-webkit-app-region: no-drag;
+}
+.monaco-workbench.vs-dark .margin-settings, .monaco-workbench.hc-black .margin-settings { color-scheme: dark; }
+.margin-settings[open] { display: grid; grid-template-columns: 218px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.margin-settings::backdrop { background: rgba(3, 9, 24, .45); backdrop-filter: blur(5px); }
+.vs .margin-settings::backdrop { background: rgba(21, 38, 79, .22); }
+.margin-settings [hidden] { display: none !important; }
+.margin-settings :is(button, select, input) { box-sizing: border-box; font: inherit; color: inherit; background: transparent; border: 0; padding: 0; }
+.margin-settings :is(button, select) {
+	display: flex; align-items: center; justify-content: center; gap: 10px;
+	min-height: 34px; min-width: 34px; border-radius: 999px; font-weight: 500; cursor: pointer;
+	transition: background-color 130ms ease-out, color 130ms ease-out, box-shadow 150ms ease-out;
+}
+.margin-settings :is(button, select):hover { background-color: var(--tint); }
+.margin-settings button:disabled { opacity: .45; cursor: default; }
+.monaco-workbench .margin-settings :is(button, select):focus-visible,
+.monaco-workbench .margin-settings .margin-settings-search:focus-within {
+	outline: 2px solid var(--link); outline-offset: 2px;
+}
+.monaco-workbench .margin-settings .margin-settings-search input[type="search"]:focus,
+.monaco-workbench .margin-settings :is(button, select):focus:not(:focus-visible) { outline: none; }
+.margin-settings .codicon { flex: none; font-size: 17px; }
+.margin-settings-side, .margin-settings-panel { display: flex; flex-direction: column; min-width: 0; }
+.margin-settings-side {
+	padding: 26px 16px 20px;
+	background: color-mix(in srgb, var(--vscode-sideBar-background) 65%, var(--panel));
+	box-shadow: inset -1px 0 var(--line);
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.margin-settings-brand { display: flex; align-items: center; gap: 9px; padding-left: 10px; min-height: 34px; font-size: 20px; font-weight: 650; letter-spacing: -.45px; }
+.margin-settings-brand .margin-icon { height: 22px; width: 22px; color: var(--link); }
+.margin-settings-search {
+	flex: none; display: flex; align-items: center; gap: 8px; margin: 19px 0 20px; padding: 0 12px;
+	border-radius: 999px; height: 36px; background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted);
+}
+.margin-settings-search .codicon { font-size: 15px; }
+.margin-settings .margin-settings-search input { height: 100%; flex: 1; min-width: 0; font-size: 13px; color: var(--ink); }
+.monaco-workbench .margin-settings-search input::placeholder { color: var(--muted); opacity: 1; }
+.margin-settings nav { position: relative; display: grid; gap: 4px; margin-bottom: 20px; }
+.margin-settings nav button, .margin-settings .margin-settings-all {
+	position: relative; justify-content: start; padding: 0 14px; min-height: 40px; color: var(--muted);
+}
+.margin-settings-marker { position: absolute; inset: 0 0 auto; height: 40px; border-radius: 999px; background: var(--selected); transform: translateY(calc(var(--section) * 44px)); }
+.margin-settings nav button[aria-pressed=true] { color: var(--ink); font-weight: 600; background: transparent; }
+.margin-settings nav button[aria-pressed=true] .codicon { color: var(--link); }
+.margin-settings .margin-settings-all { margin-top: auto; font-size: 13px; }
+.margin-settings-all .codicon:last-child, .margin-settings-manage .codicon { font-size: 14px; margin-left: auto; }
+.margin-settings-panel { padding: 26px 0 12px; }
+.margin-settings-header { display: flex; align-items: center; justify-content: space-between; padding: 0 24px 14px 32px; }
+.margin-settings-header h2 { margin: 0; font-size: 23px; font-weight: 650; line-height: 1.25; letter-spacing: -.55px; }
+.margin-settings-header button { background: var(--tint); color: var(--muted); }
+.margin-settings .margin-settings-header button:hover { background: var(--line); color: var(--ink); }
+.margin-settings-notice:not(:empty) { padding: 0 32px 8px; color: var(--link); font-size: 13px; }
+.margin-settings-body { overflow: auto; overscroll-behavior: contain; padding: 6px 32px 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.margin-settings-row { display: flex; justify-content: space-between; gap: 20px; align-items: center; min-height: 72px; box-sizing: border-box; padding: 12px 0; }
+.margin-settings-row:not([hidden]) ~ .margin-settings-row { border-top: 1px solid var(--line); }
+.margin-settings-themes:not([hidden]) + .margin-settings-row { border-top: 0; }
+.margin-settings-copy { display: grid; gap: 3px; }
+.margin-settings-copy strong { font-size: 15px; font-weight: 600; }
+.margin-settings-copy span { font-size: 13px; color: var(--muted); text-wrap: pretty; }
+.margin-settings-row > :last-child:not(.day) { flex: none; }
+.margin-settings-row button[role=switch] {
+	position: relative; width: 44px; height: 26px; min-height: 0;
+	background-color: color-mix(in srgb, var(--ink) 26%, var(--panel));
+}
+.margin-settings-row button[role=switch]::before {
+	content: ''; position: absolute; inset: -6px -4px;
+}
+.margin-settings-row button[role=switch]::after {
+	content: ''; position: absolute; left: 3px; top: 3px; height: 20px; width: 20px; border-radius: 50%;
+	background: white; box-shadow: 0 1px 4px #03081d44;
+}
+.margin-settings-row button[aria-checked=true] { background-color: var(--margin-buddy); }
+.margin-settings-row button[aria-checked=true]::after { transform: translateX(18px); }
+.margin-settings-row button[role=switch]:hover { box-shadow: 0 0 0 4px var(--tint); }
+.margin-settings .margin-settings-row select, .margin-settings-stepper {
+	display: flex; align-items: center; background-color: var(--tint); box-shadow: inset 0 0 0 1px var(--line);
+	font-size: 13px; border-radius: 999px;
+}
+.margin-settings .margin-settings-row select { padding: 0 12px; cursor: pointer; appearance: auto; border: 0; }
+.margin-settings .margin-settings-row select:hover { background-color: var(--line); }
+.margin-settings-stepper output { min-width: 38px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.margin-settings .margin-settings-manage, .margin-settings-empty button { padding: 0 12px; color: var(--link); background-color: var(--tint); margin-top: 16px; }
+.margin-settings-empty { display: grid; justify-items: center; padding: 56px 0; gap: 8px; color: var(--muted); text-align: center; }
+.margin-settings-empty strong { color: var(--ink); font-size: 16px; }
+.margin-settings-empty .codicon { font-size: 26px; margin-bottom: 8px; }
+
+/* The preview is a miniature editor framed by the light at that time of day. */
+.margin-settings-row.margin-settings-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 2px 0 12px; }
+.margin-settings-themes button {
+	display: grid; gap: 0; justify-items: stretch; justify-content: stretch; padding: 5px;
+	border-radius: 20px; background-color: var(--tint); box-shadow: inset 0 0 0 1px var(--line);
+}
+.margin-settings-themes button:hover { box-shadow: inset 0 0 0 1px var(--link); }
+.margin-settings-themes button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--link); background-color: var(--selected); }
+.margin-settings-caption { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 9px 10px 5px; font-size: 13px; font-weight: 600; }
+.monaco-workbench .margin-settings-caption .codicon { padding: 3px; border-radius: 50%; font-size: 13px; color: #fff !important; background: var(--margin-buddy); }
+.margin-settings-themes button[aria-pressed=false] .codicon { visibility: hidden; }
+.margin-settings-art {
+	position: relative; display: block; height: 102px; border-radius: 15px; overflow: hidden;
+	background: radial-gradient(ellipse at 70% 118%, #be90fc, transparent 64%), linear-gradient(136deg, #172859, #475abc 64%, #9374dc);
+	--screen: #141d38; --rail: #22315b; --code: #7faaff; --string: #87debf; --keyword: #dc9cf7;
+}
+.day .margin-settings-art {
+	background: radial-gradient(ellipse at 88% 106%, #ffe8a5, transparent 65%), linear-gradient(140deg, #77b6fa, #abd2ff 55%, #f8d4cc);
+	--screen: white; --rail: #e6edf9; --code: #5581da; --string: #3da386; --keyword: #a06cd3;
+}
+.margin-settings-art .orb { position: absolute; width: 23px; height: 23px; border-radius: 50%; right: 10%; top: 14%; background: #fff5c3; box-shadow: 0 0 20px #fff5bd; }
+.night .margin-settings-art .orb { background: transparent; box-shadow: inset 7px -3px #fff4ce; transform: rotate(-14deg); }
+.night .margin-settings-art::before {
+	content: ''; position: absolute; top: 18%; left: 13%; width: 2px; height: 2px; border-radius: 50%; background: white;
+	box-shadow: 28px 5px #ffffffa6, 66px -8px #fff, 101px 1px #ffffffba, 140px -5px #fff, -18px 36px #fff, 198px 44px #fff, 14px -10px #ffffff94;
+}
+.margin-settings-art .sample {
+	position: absolute; inset: 32% 18% -15%; border-radius: 10px; background: var(--screen); box-shadow: 0 8px 22px #0d245659;
+	display: flex; padding-top: 16px; overflow: hidden;
+}
+.margin-settings-art .sample::before {
+	content: ''; position: absolute; left: 9px; top: 7px; width: 4px; height: 4px; border-radius: 50%;
+	background: #ff8c84; box-shadow: 7px 0 #ffcb70, 14px 0 #62dcb5;
+}
+.margin-settings-art .rail { width: 23%; background: var(--rail); }
+.margin-settings-art .lines { flex: 1; margin: 9px 8px; }
+.margin-settings-art .lines span { display: block; width: 68%; height: 4px; border-radius: 3px; margin-bottom: 6px; background: linear-gradient(to right, var(--keyword) 24%, transparent 24% 30%, var(--code) 30%); }
+.margin-settings-art .lines span:nth-child(2) { width: 52%; margin-left: 12%; background: var(--string); }
+.margin-settings-art .lines span:nth-child(3) { width: 32%; margin-left: 12%; background: var(--code); }
+.margin-settings-art .lines span:nth-child(4) { width: 55%; background: var(--keyword); }
+.margin-settings-art .lines span:nth-child(5) { width: 80%; }
+@keyframes margin-settings-enter { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (prefers-reduced-motion: no-preference) {
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-settings[open] { animation: margin-settings-enter 200ms var(--margin-ease); }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-settings-marker,
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-settings-row button[role=switch]::after,
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-settings-art .sample { transition: transform 180ms var(--margin-ease); }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-settings-themes button:hover .sample { transform: translateY(-3px); }
+}
+@media (max-width: 740px) {
+	.margin-settings[open] { grid-template-columns: 178px minmax(0, 1fr); }
+	.margin-settings-side { padding-inline: 10px; }
+	.margin-settings-body, .margin-settings-header { padding-inline: 18px; }
+	.margin-settings-row { gap: 10px; }
+	.margin-settings-row.margin-settings-themes { gap: 10px; }
+}
+@media (max-width: 640px) {
+	.margin-settings[open] { display: flex; flex-direction: column; height: min(730px, 94vh); }
+	.margin-settings-side { flex: none; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+	.margin-settings-brand, .margin-settings-marker { display: none; }
+	.margin-settings-side nav { grid-row: 2; grid-column: 1/-1; display: flex; margin: 0; overflow-x: auto; padding: 3px; }
+	.margin-settings nav button { padding-inline: 12px; min-height: 34px; font-size: 13px; }
+	.margin-settings nav .codicon { display: none; }
+	.margin-settings nav button[aria-pressed=true] { background: var(--selected); }
+	.margin-settings-search { margin: 0; }
+	.margin-settings-panel { min-height: 0; padding-top: 12px; }
+	.margin-settings-header { padding-bottom: 6px; }
+	.margin-settings-row:not(.margin-settings-themes) { flex-wrap: wrap; }
+	.margin-settings-copy { flex: 1 1 145px; }
+	.margin-settings-caption { padding-inline: 4px; font-size: 12px; }
+}
+
+@media (max-width: 640px) {
+	.margin-settings .margin-settings-search,
+	.margin-settings nav button,
+	.margin-settings .margin-settings-all,
+	.margin-settings-header button,
+	.margin-settings .margin-settings-row select,
+	.margin-settings .margin-settings-stepper button,
+	.margin-settings .margin-settings-empty button,
+	.margin-settings .margin-settings-manage { min-width: 44px; min-height: 44px; }
+	.margin-settings-row button[role=switch]::before { inset-block: -9px; }
+	.margin-settings .margin-settings-search input, .margin-settings .margin-settings-row select { font-size: 16px; }
+}

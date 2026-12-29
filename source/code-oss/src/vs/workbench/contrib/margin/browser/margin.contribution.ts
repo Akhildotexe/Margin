@@ -38,10 +38,25 @@ import { MarginGuidance, MarginHint } from './marginHint.js';
 import { MarginTyping } from './marginNote.js';
 import { MarginPill, MarginStatus, marginStates } from './marginPill.js';
 import { Point } from './marginPlacement.js';
+import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
+import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
+import { Registry } from '../../../../platform/registry/common/platform.js';
+import { MarginSettings } from './marginSettings.js';
 import { MarginSpotlight } from './marginSpotlight.js';
 import { MarginConnection, MarginWelcome } from './marginWelcome.js';
 import './margin.css';
 import './marginShell.css';
+
+const metersKey = 'workbench.margin.showActivityMeters';
+Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
+	id: 'workbench',
+	properties: {
+		[metersKey]: {
+			type: 'boolean', default: true,
+			description: localize('margin.meters', "Show CPU, memory and GPU meters in Margin's top bar when space allows.")
+		}
+	}
+});
 
 interface MarginTarget {
 	action?: string;
@@ -70,7 +85,7 @@ const selectors: Record<string, string[]> = {
 	quickInput: ['.quick-input-widget .quick-input-box input', '.quick-input-widget'],
 	manage: ['.margin-bar-settings', '.part.activitybar .action-item[aria-label^="Manage"]', '.action-item[aria-label^="Manage"]'],
 	accounts: ['.part.activitybar .action-item[aria-label^="Accounts"]', '.action-item[aria-label^="Accounts"]'],
-	settingsSearch: ['.settings-editor .suggest-input-container', '.settings-editor .settings-header-widget'],
+	settingsSearch: ['.margin-settings-search input', '.settings-editor .suggest-input-container', '.settings-editor .settings-header-widget'],
 	editorTabs: ['.editor-group-container.active .tabs-container', '.tabs-container'],
 	statusBar: ['.margin-glance', '.part.statusbar'],
 };
@@ -112,9 +127,20 @@ class MarginWorkbenchContribution extends Disposable {
 		@IWorkspaceContextService workspaceService: IWorkspaceContextService,
 		@IMarkerService markerService: IMarkerService,
 		@ILanguageService languageService: ILanguageService,
+		@IConfigurationService configuration: IConfigurationService,
 	) {
 		super();
 		const bar = this._register(new MarginBar(layoutService, paneCompositeService, commandService, scmService, workspaceService, hoverService));
+		const syncMeters = () => { bar.vitals.root.style.display = configuration.getValue<boolean>(metersKey) ? '' : 'none'; };
+		syncMeters();
+		this._register(configuration.onDidChangeConfiguration(e => { if (e.affectsConfiguration(metersKey)) { syncMeters(); } }));
+		const settings = this._register(new MutableDisposable<MarginSettings>());
+		this._register(CommandsRegistry.registerCommand('margin.openPreferences', () => {
+			if (!settings.value) {
+				settings.value = new MarginSettings(layoutService.mainContainer, configuration, commandService, () => settings.clear());
+			}
+		}));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.openPreferences', title: localize2('margin.preferences', "Margin: Open Settings") } }));
 		this._register(CommandsRegistry.registerCommand('margin.internal.vitals', (_accessor, reading: MarginVitalsReading) => bar.vitals.set(reading)));
 		this._register(new MarginGlance(layoutService, editorService, markerService, languageService, commandService, hoverService));
 		this._register(new MarginSpotlight(quickInputService, commandService, layoutService));
