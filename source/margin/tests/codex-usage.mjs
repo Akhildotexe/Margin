@@ -9,14 +9,16 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { packagedApp } from './packaged-app.mjs';
 
-const resources = resolve(packagedApp, 'Contents/Resources/app/extensions/margin-tutor/resources');
-const helper = resolve(resources, 'Runtime/codex');
+const windows = process.platform === 'win32';
+const resources = resolve(packagedApp, windows ? 'resources/app/extensions/margin-tutor/resources' : 'Contents/Resources/app/extensions/margin-tutor/resources');
+const helper = resolve(resources, windows ? 'Runtime/codex.exe' : 'Runtime/codex');
 const { readCodexUsage } = await import(pathToFileURL(resolve(resources, 'Harness/usage.mjs')).href);
 await access(helper);
 const piHome = await mkdtemp(resolve(tmpdir(), 'margin-pi-usage-'));
 for (const key of Object.keys(process.env)) {
-  if (!['PATH', 'TMPDIR', 'LANG', 'MARGIN_PROTOCOL_TEST'].includes(key)) delete process.env[key];
+  if (!['PATH', 'TMPDIR', 'TEMP', 'TMP', 'SYSTEMROOT', 'WINDIR', 'LANG', 'MARGIN_PROTOCOL_TEST'].includes(key.toUpperCase())) delete process.env[key];
 }
+if (windows) Object.assign(process.env, { USERPROFILE: piHome, APPDATA: piHome, LOCALAPPDATA: piHome });
 Object.assign(process.env, { HOME: piHome, PI_CODING_AGENT_DIR: piHome, PI_OFFLINE: '1' });
 globalThis.fetch = async () => { throw new Error('Network access disabled in the usage test'); };
 let reads = 0, home, sentAuth = false, status = 200;

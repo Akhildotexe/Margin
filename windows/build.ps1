@@ -94,6 +94,9 @@ $env:MARGIN_RUNNER_TEST = "$harness\run-windows.cjs"
 Push-Location $WorkDir
 try {
     Invoke-Program node.exe @('--test',"$repo/windows/runtime-test.mjs",'margin/tests/*.test.mjs')
+    Invoke-Program node.exe @("$repo/windows/claude-status-test.mjs")
+    $env:MARGIN_TEST_APP = $package
+    Invoke-Program node.exe @('margin/tests/codex-usage.mjs')
 } finally { Pop-Location }
 . "$repo/windows/package.ps1"
 . "$repo/windows/test.ps1"
