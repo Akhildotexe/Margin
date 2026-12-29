@@ -2,14 +2,15 @@
 
 A coding tutor and editor for Apple Silicon Macs. Start with a small exercise, try a change and get guidance alongside the code.
 
-**Margin 3.4.0 · Projects** &nbsp; [Download for Mac](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-projects/Margin-3.4.0-Projects-arm64.dmg) · [Release notes](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-projects) · [All releases](https://github.com/Akhildotexe/Margin/releases)
+**Margin 3.4.0 · Sidebars** &nbsp; [Download for Mac](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-sidebars/Margin-3.4.0-Sidebars-arm64.dmg) · [Release notes](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-sidebars) · [All releases](https://github.com/Akhildotexe/Margin/releases)
 
-The MCP marketplace brings server management into the project.
+Roomier sidebars make tools easier to find and select.
 
 ## Version history
 
 | Build | Original date | Download | Source |
 | --- | --- | --- | --- |
+| [3.4.0 · Sidebars](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-sidebars) | 2026-12-28 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-sidebars/Margin-3.4.0-Sidebars-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-sidebars/Margin-3.4.0-Sidebars-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v3.4.0-sidebars/source) |
 | [3.4.0 · Projects](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-projects) | 2026-12-28 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-projects/Margin-3.4.0-Projects-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-projects/Margin-3.4.0-Projects-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v3.4.0-projects/source) |
 | [3.4.0 · Settings](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-settings) | 2026-12-28 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-settings/Margin-3.4.0-Settings-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-settings/Margin-3.4.0-Settings-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v3.4.0-settings/source) |
 | [3.4.0 · Quick Settings](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-quick-settings) | 2026-12-28 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-quick-settings/Margin-3.4.0-Quick-Settings-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-quick-settings/Margin-3.4.0-Quick-Settings-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v3.4.0-quick-settings/source) |
@@ -30,7 +31,7 @@ Dates refer to local builds and snapshots. The commits document the archival wor
 Download the disk image and its matching checksum into the same folder. In Terminal, open that folder and run
 
 ~~~sh
-shasum -a 256 -c Margin-3.4.0-Projects-arm64.dmg.sha256
+shasum -a 256 -c Margin-3.4.0-Sidebars-arm64.dmg.sha256
 ~~~
 
 Continue only if the file reports `OK`. Quit any running copy of Margin and back up your current app before replacing it. Open the disk image and drag Margin to Applications.

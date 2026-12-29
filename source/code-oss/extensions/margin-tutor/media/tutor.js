@@ -4,6 +4,8 @@ const $ = id => document.getElementById(id);
 const send = (command, value) => vscode.postMessage({ command, value });
 let state = {};
 let editingGoal = false;
+let toolsOpen = false;
+let chatMode = false;
 let conversationSignature = '';
 function text(id, value) { if ($(id).textContent !== (value || '')) $(id).textContent = value || ''; }
 function visible(id, condition) { $(id).hidden = !condition; }
@@ -64,6 +66,7 @@ function renderTyping(feedback) {
   const note = !state.settings && feedback?.note;
   visible('typing-note', !!note);
   visible('live-status', !note);
+  renderWelcome();
   if (note) {
     $('typing-note').className = note.kind;
     text('typing-line', `Line ${note.line}`);
@@ -90,6 +93,43 @@ function staleMessage(next) {
   if (next.lesson.steps[next.lesson.index]?.check === 'run') return 'Run this version with ⌘R to check the result.';
   return 'Keep coding. I’ll check your change when you pause.';
 }
+function inSession() {
+  return !!(state.lesson || state.observation || state.history?.length || state.busy);
+}
+function renderTools() {
+  const compact = inSession() && !state.running;
+  visible('tools-toggle', compact);
+  visible('tools', !compact || toolsOpen || editingGoal);
+  $('tools-toggle').setAttribute('aria-expanded', String(toolsOpen || editingGoal));
+  visible('clear', !!state.history?.length);
+  text('goal-label', state.goal ? 'Edit goal' : 'Set a goal');
+  $('edit-goal').setAttribute('aria-expanded', String(editingGoal));
+  visible('goal-form', editingGoal);
+  visible('saved-goal', !editingGoal && !!state.goal);
+  visible('guide-file', !state.goal);
+  text('goal-text', state.goal);
+}
+function renderWelcome() {
+  visible('welcome', !state.feedback?.note && !inSession() && !editingGoal && !state.goal);
+}
+function setMode(chat) {
+  chatMode = chat;
+  $('guide-mode').setAttribute('aria-pressed', String(!chat));
+  $('chat-mode').setAttribute('aria-pressed', String(chat));
+  text('prompt-label', chat ? 'Ask your tutor' : 'Describe what you want to do');
+  const action = chat ? 'Send message' : 'Start walkthrough';
+  $('ask-send').title = action + ' (Enter)';
+  $('ask-send').setAttribute('aria-label', action);
+  const file = state.file && state.file.length <= 24 ? state.file : 'your code';
+  $('ask-input').placeholder = chat ? `Ask about ${file}…` : 'Walk me through…';
+}
+function editGoal(open) {
+  editingGoal = open;
+  if (open) $('goal-input').value = state.goal || '';
+  renderTools();
+  renderWelcome();
+  $(open ? 'goal-input' : 'edit-goal').focus();
+}
 function render(next) {
   const openingSettings = next.settings && !state.settings;
   state = next;
@@ -97,16 +137,13 @@ function render(next) {
   document.body.classList.toggle('tutor-paused', !next.live);
   document.body.classList.toggle('reduce-motion', !!next.reduceMotion);
   $('live').querySelector('.dot').className = 'dot' + (next.live ? '' : ' paused');
-  text('live-label', next.busy ? 'Thinking…' : next.live ? 'Watching' : 'Paused');
+  text('live-label', next.busy ? 'Thinking…' : next.live ? 'Live help' : 'Paused');
   $('live').setAttribute('aria-pressed', String(next.live));
   $('live').title = next.live ? 'Pause live help' : 'Resume live help';
   text('live-status', next.busy || next.liveStatus);
-  $('ask-input').placeholder = next.file && next.file.length < 20 ? `Ask about ${next.file}` : 'What do you want to do?';
+  setMode(chatMode);
   $('ask-send').disabled = !!next.busy;
-  text('goal-text', next.goal || 'Add your assignment or tell me what you want to learn.');
-  visible('edit-goal', !!next.goal);
-  visible('goal-form', editingGoal || !next.goal); visible('goal-text', !editingGoal && !!next.goal);
-  if (!editingGoal && document.activeElement !== $('goal-input')) $('goal-input').value = next.goal || '';
+  renderTools();
   $('references').replaceChildren(...(next.references || []).map(name => {
     const item = element('div', 'reference'); item.append(element('span', '', name));
     const remove = element('button', 'quiet', '×'); remove.title = 'Remove ' + name; remove.onclick = () => send('removeContext', name); item.append(remove); return item;
@@ -126,7 +163,9 @@ function render(next) {
     $('follow-cursor').checked = !!next.followCursor;
     $('review-delay').value = String(next.pauseSeconds);
   }
-  visible('welcome', !next.lesson && !next.observation && !next.history.length && !next.settings);
+  visible('workspace', !next.settings);
+  visible('composer', !next.settings);
+  if (openingSettings) $('scroll-area').scrollTop = 0;
   visible('walkthrough', !!next.lesson);
   if (next.lesson) {
     const lesson = next.lesson; text('lesson-title', lesson.title);
@@ -164,26 +203,49 @@ function render(next) {
     conversationSignature = signature; if (nearBottom && next.history.length) scroll.scrollTop = scroll.scrollHeight;
   }
   visible('busy', !!next.busy); text('busy-text', next.busy);
-  $('send').disabled = !!next.busy; text('run', next.running ? '□ Stop run' : '▷ Run');
-  $('connection-dot').className = 'dot' + (next.connection.subscription ? '' : ' paused');
+  text('run-label', next.running ? 'Stop run' : 'Run file');
+  $('run').title = next.running ? 'Stop run' : 'Run current file (⌘R)';
   text('model-label', next.connection.subscription ? next.model + ' · Codex' : next.connection.ready ? 'Sign in with ChatGPT' : 'Tutor settings');
   $('model-label').title = next.connection.message;
   visible('model-label', !next.settings);
   renderTyping(next.feedback);
 }
 document.addEventListener('click', event => { const target = event.target.closest('[data-command]'); if (target && !target.disabled) send(target.dataset.command); });
-$('live').onclick = () => send('live'); $('settings-toggle').onclick = () => send('settings');
-$('edit-goal').onclick = () => { editingGoal = !editingGoal; render(state); if (editingGoal) $('goal-input').focus(); };
-$('goal-form').onsubmit = event => { event.preventDefault(); editingGoal = false; send('goal', $('goal-input').value); };
+$('live').onclick = () => send('live');
+$('tools-toggle').onclick = () => {
+  toolsOpen = !(toolsOpen || editingGoal);
+  if (!toolsOpen) editingGoal = false;
+  renderTools();
+  if (toolsOpen) $('tools').scrollIntoView({ block: 'nearest' });
+};
+$('edit-goal').onclick = () => editGoal(!editingGoal);
+$('cancel-goal').onclick = () => editGoal(false);
+$('goal-input').onkeydown = event => { if (event.key === 'Escape') editGoal(false); };
+$('goal-form').onsubmit = event => {
+  event.preventDefault();
+  const goal = $('goal-input').value.trim();
+  editingGoal = false;
+  send('goal', goal);
+  $('edit-goal').focus();
+};
+$('more').ontoggle = () => { if ($('more').open) $('more').scrollIntoView({ block: 'nearest' }); };
+$('guide-mode').onclick = () => { setMode(false); $('ask-input').focus(); };
+$('chat-mode').onclick = () => { setMode(true); $('ask-input').focus(); };
 $('ask-form').onsubmit = event => {
   event.preventDefault();
   const question = $('ask-input').value.trim();
   if (!question || state.busy) return;
-  if (state.connection?.subscription) $('ask-input').value = '';
-  send('ask', question);
+  if (!state.connection?.subscription) { send('settings'); return; }
+  $('ask-input').value = '';
+  toolsOpen = false;
+  send(chatMode ? 'chat' : 'ask', question);
 };
-$('chat-form').onsubmit = event => { event.preventDefault(); const question = $('question').value.trim(); if (!question || state.busy) return; $('question').value = ''; send('chat', question); };
-$('question').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('chat-form').requestSubmit(); } };
+$('ask-input').onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    $('ask-form').requestSubmit();
+  }
+};
 $('save-settings').onclick = () => {
   if ($('review-delay').reportValidity()) vscode.postMessage({ command: 'saveSettings', model: $('model').value, effort: $('effort').value,
     typingHints: $('typing-hints').checked, followCursor: $('follow-cursor').checked, pauseSeconds: $('review-delay').valueAsNumber });

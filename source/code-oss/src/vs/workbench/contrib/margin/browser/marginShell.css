@@ -35,6 +35,31 @@
 .monaco-workbench .part > .composite.title > .title-label h2 { text-transform: none; font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
 .monaco-workbench .pane-header h3.title { text-transform: none; font-size: 11.5px; font-weight: 600; letter-spacing: .1px; }
 
+/* Match the virtual delegates. Avoid changing the measured height of other lists,
+   including history graphs, suggestions and the debugger's compact separators. */
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar) > .composite.title > .title-label h2 { font-size: 15px; }
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar) .pane-header h3.title { font-size: 13px; }
+.monaco-workbench :is(.part.sidebar, .part.auxiliarybar) > .title .title-actions .action-label.codicon:not(.codicon-debug-start) {
+	padding: 4px;
+	border-radius: 8px;
+}
+.monaco-workbench .part.sidebar .pane-header { padding-inline-start: 6px; }
+.monaco-workbench :is(.explorer-folders-view, .open-editors, .search-view, .scm-view:not(.scm-history-view), .debug-pane) .monaco-list-row {
+	font-size: 14px;
+}
+.monaco-workbench .explorer-folders-view .monaco-tl-row { padding-inline: 7px 10px; box-sizing: border-box; }
+.monaco-workbench .explorer-folders-view .monaco-tl-indent { margin-inline-start: 7px; }
+.monaco-workbench .explorer-folders-view .explorer-item { align-items: center; }
+.monaco-workbench .explorer-folders-view :is(.explorer-item, .editor-group),
+.monaco-workbench .open-editors :is(.open-editor, .editor-group),
+.monaco-workbench .search-view :is(.foldermatch, .filematch, .textsearchresult, .linematch) {
+	height: 100%;
+	line-height: inherit;
+}
+/* The tree row already centers its children. Keep the debugger's own horizontal
+   layout for the breakpoint checkbox, filename and line number. */
+.monaco-workbench .debug-pane .monaco-list-row .monaco-tl-contents { height: auto; }
+
 /* Navigation icons: the open view sits in a soft pill instead of beside a bar. */
 .monaco-workbench .part > .header-or-footer .composite-bar .action-item,
 .monaco-workbench .part.panel > .title .composite-bar .action-item,
