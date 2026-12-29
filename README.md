@@ -1,0 +1,33 @@
+# Margin
+
+A coding tutor and editor for Apple Silicon Macs. Start with a small exercise, try a change and get guidance alongside the code.
+
+**Margin 1.0.0 · Electron prototype** &nbsp; [Download for Mac](https://github.com/Akhildotexe/Margin/releases/download/v1.0.0/Margin-1.0.0-arm64.dmg) · [Release notes](https://github.com/Akhildotexe/Margin/releases/tag/v1.0.0) · [All releases](https://github.com/Akhildotexe/Margin/releases)
+
+The original Electron editor pairs Python exercises with a local tutor.
+
+## Version history
+
+| Build | Original date | Download | Source |
+| --- | --- | --- | --- |
+| [1.0.0 · Electron prototype](https://github.com/Akhildotexe/Margin/releases/tag/v1.0.0) | 2026-09-10 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v1.0.0/Margin-1.0.0-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v1.0.0/Margin-1.0.0-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v1.0.0/source) |
+
+Dates refer to local builds and snapshots. The commits document the archival work.
+
+## Verify a download
+
+Download the disk image and its matching checksum into the same folder. In Terminal, open that folder and run
+
+~~~sh
+shasum -a 256 -c Margin-1.0.0-arm64.dmg.sha256
+~~~
+
+Continue only if the file reports `OK`. Quit any running copy of Margin and back up your current app before replacing it. Open the disk image and drag Margin to Applications.
+
+**macOS compatibility** · Apple Silicon only. These archive copies use ad hoc signatures and lack Apple notarization. macOS may block them. Historical builds may share settings with your current copy. Use a separate macOS user account to try an older build in isolation.
+
+The [checksum list](SHA256SUMS) covers the archive through this tag. Disk images were repackaged to remove personal signing details and local development paths where present. Sample names were anonymized and bundled extension telemetry identifiers cleared where applicable. Checksums describe the public copies.
+
+## Recovered source
+
+Partial source snapshot. The packaged server, Electron entry points and manifest are paired with the preserved renderer, examples and tests. The original build environment is incomplete.

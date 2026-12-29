@@ -1,0 +1,37 @@
+# Local machine, account and signing data
+.DS_Store
+.env
+.env.*
+.npmrc
+.netrc
+*.pem
+*.p8
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+*.keychain*
+auth.json
+credentials.json
+secrets.json
+.git-credentials
+.ssh/
+.pi/
+.codex/
+.claude/
+*.log
+*.sqlite*
+# Build and recovery output
+*.app/
+*.dmg
+*.zip
+*.vsix
+.toolchain/
+node_modules/
+.build/
+.swiftpm/
+dist/
+out/
+release/
+artifacts/
+.cache/
