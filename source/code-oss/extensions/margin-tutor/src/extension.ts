@@ -1,0 +1,385 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import * as vscode from 'vscode';
+import { join, dirname, basename } from 'node:path';
+import { readFile, mkdir, cp } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { spawn, ChildProcess } from 'node:child_process';
+import { PiClient } from './piClient';
+import { GuideStep, anchorStep, parseGuidance, quoteShell } from './guidance';
+
+interface Lesson { title: string; steps: GuideStep[]; index: number; uri: string; version: number; code: string; stale: boolean }
+interface ChatMessage { role: 'user' | 'assistant'; text: string }
+interface RunEvidence { uri: string; documentVersion: number; exitCode?: number; output: string; finishedAt?: string }
+interface ViewMessage { command: string; value?: string; model?: string; effort?: string }
+const labGoal = 'Lab 8-2: Read ch08_textFile.txt once. Calculate the total lines and average number of words per line. Also calculate average words per sentence. Explain your definition of a sentence. Use the actual file counts, not illustrative numbers. Print a heading identifying the input file.';
+
+class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
+	private readonly disposables: vscode.Disposable[] = [];
+	private readonly pi: PiClient;
+	private readonly status: vscode.StatusBarItem;
+	private view?: vscode.WebviewView;
+	private editor?: vscode.TextEditor;
+	private controller?: AbortController;
+	private timer?: ReturnType<typeof setTimeout>;
+	private saveTimer?: ReturnType<typeof setTimeout>;
+	private voice?: ChildProcess;
+	private task?: vscode.TaskExecution;
+	private runCommand = '';
+	private lastReview = 0;
+	private lesson?: Lesson;
+	private observation?: GuideStep;
+	private runEvidence?: RunEvidence;
+	private history: ChatMessage[] = [];
+	private references: { name: string; text: string }[] = [];
+	private disposed = false;
+	private busy = '';
+	private error = '';
+	private notice = '';
+	private showSettings = false;
+	private goal: string;
+	private readonly resources: string;
+
+	constructor(private readonly context: vscode.ExtensionContext) {
+		this.resources = join(context.extensionPath, 'resources');
+		this.goal = context.workspaceState.get('goal', '');
+		const saved = context.workspaceState.get<{ history: ChatMessage[]; references: { name: string; text: string }[]; lesson?: Lesson }>('session');
+		this.history = saved?.history || []; this.references = saved?.references || []; this.lesson = saved?.lesson;
+		this.editor = vscode.window.activeTextEditor;
+		if (this.lesson && this.editor?.document.uri.toString() === this.lesson.uri) { this.lesson.stale = this.lesson.code !== this.editor.document.getText(); this.lesson.version = this.editor.document.version; }
+		this.pi = new PiClient(this.resources, join(context.globalStorageUri.fsPath, 'Pi'));
+		this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
+		this.status.command = 'margin.open'; this.status.show();
+		this.disposables.push(this.pi, this.status, this.pi.onDidChange(() => this.refresh()));
+		const command = (id: string, handler: (...args: unknown[]) => unknown) => this.disposables.push(vscode.commands.registerCommand(id, handler));
+		command('margin.open', () => this.open());
+		command('margin.review', () => this.requestGuidance('review'));
+		command('margin.guide', () => this.requestGuidance('guide'));
+		command('margin.checkStep', () => this.checkStep());
+		command('margin.moreHint', () => this.moreHint());
+		command('margin.speak', value => this.speak(typeof value === 'string' ? value : undefined));
+		command('margin.explain', () => this.chat(vscode.l10n.t('Explain my selected code. Walk me through how it works and help me reason about it.')));
+		command('margin.setGoal', () => this.setGoal());
+		command('margin.run', () => this.run());
+		command('margin.toggleLive', () => this.toggleLive());
+		command('margin.settings', () => { this.showSettings = true; this.open(); this.refresh(); });
+		command('margin.openLab', () => this.openLab());
+		command('margin.tour', () => this.tour());
+		this.disposables.push(
+			vscode.window.registerWebviewViewProvider('margin.tutor', this, { webviewOptions: { retainContextWhenHidden: true } }),
+			vscode.window.onDidChangeActiveTextEditor(editor => {
+				if (editor && editor.document.uri.scheme !== 'output') { if (this.editor?.document.uri.toString() !== editor.document.uri.toString()) { this.stop(); } this.editor = editor; this.observation = undefined; this.refresh(); }
+			}),
+			vscode.workspace.onDidChangeTextDocument(event => {
+				if (event.document.uri.toString() !== this.editor?.document.uri.toString() || !event.contentChanges.length) { return; }
+				this.stop(); this.observation = undefined;
+				if (this.lesson?.uri === event.document.uri.toString() && this.lesson.steps[this.lesson.index]?.target === 'code') { this.lesson.stale = true; }
+				this.refresh(); this.scheduleReview();
+			}),
+			vscode.workspace.onDidChangeConfiguration(event => { if (event.affectsConfiguration('margin')) { if (!this.live) { this.stop(); } this.refresh(); } }),
+			vscode.tasks.onDidEndTaskProcess(event => {
+				if (event.execution !== this.task || !this.runEvidence) { return; }
+				this.runEvidence.exitCode = event.exitCode; this.runEvidence.finishedAt = new Date().toISOString();
+				this.task = undefined;
+				this.notice = vscode.l10n.t('Run finished with exit code {0}. Use Check my change to review the result.', String(event.exitCode ?? 'unknown'));
+				this.refresh();
+			}),
+			vscode.window.onDidStartTerminalShellExecution(event => {
+				if (!this.runCommand || event.execution.commandLine.value !== this.runCommand) { return; }
+				const evidence = this.runEvidence;
+				void (async () => { for await (const chunk of event.execution.read()) { if (evidence) { evidence.output = (evidence.output + chunk).slice(-12000); } } })();
+			})
+		);
+		this.pi.start(); this.refresh();
+		if (!context.globalState.get('welcomed')) {
+			void context.globalState.update('welcomed', true); this.open();
+		}
+		if (context.globalState.get('pendingLab')) {
+			void context.globalState.update('pendingLab', false);
+			void this.openLab().catch(error => this.report(error));
+		}
+	}
+
+	private get config(): vscode.WorkspaceConfiguration { return vscode.workspace.getConfiguration('margin'); }
+	private get live(): boolean { return this.config.get('live', true); }
+	private open(): void { void vscode.commands.executeCommand('margin.tutor.focus'); }
+	private stop(): void { clearTimeout(this.timer); this.controller?.abort(); this.controller = undefined; this.busy = ''; }
+	private scheduleReview(): void {
+		clearTimeout(this.timer);
+		if (!this.live || !this.goal || this.lesson || !this.pi.subscription) { return; }
+		const delay = Math.max(this.config.get('pauseSeconds', 4) * 1000, 20000 - (Date.now() - this.lastReview));
+		this.timer = setTimeout(() => { void this.requestGuidance('review', true); }, delay);
+	}
+
+	async resolveWebviewView(view: vscode.WebviewView): Promise<void> {
+		this.view = view;
+		const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
+		view.webview.options = { enableScripts: true, localResourceRoots: [media] };
+		const nonce = randomBytes(24).toString('base64');
+		const template = await readFile(join(media.fsPath, 'tutor.html'), 'utf8');
+		view.webview.html = template.replaceAll('{{cspSource}}', view.webview.cspSource).replaceAll('{{nonce}}', nonce)
+			.replaceAll('{{style}}', view.webview.asWebviewUri(vscode.Uri.joinPath(media, 'tutor.css')).toString())
+			.replaceAll('{{script}}', view.webview.asWebviewUri(vscode.Uri.joinPath(media, 'tutor.js')).toString());
+		this.disposables.push(view.webview.onDidReceiveMessage((message: ViewMessage) => { void this.receive(message).catch(error => this.report(error)); }));
+		this.refresh();
+	}
+
+	private async receive(message: ViewMessage): Promise<void> {
+		if (!message || typeof message.command !== 'string') { return; }
+		const value = typeof message.value === 'string' ? message.value.slice(0, 20000) : '';
+		switch (message.command) {
+			case 'ready': this.refresh(); break;
+			case 'chat': if (value.trim()) { await this.chat(value); } break;
+			case 'review': await this.requestGuidance('review'); break;
+			case 'guide': await this.requestGuidance('guide'); break;
+			case 'goal': await this.setGoal(value); break;
+			case 'attach': await this.attach(); break;
+			case 'removeContext': this.references = this.references.filter(item => item.name !== value); this.refresh(); break;
+			case 'show': await this.showStep(); break;
+			case 'check': await this.checkStep(); break;
+			case 'hint': await this.moreHint(); break;
+			case 'stop': this.stop(); this.refresh(); break;
+			case 'end': this.stop(); this.lesson = undefined; this.notice = ''; await vscode.commands.executeCommand('margin.internal.clear'); this.refresh(); break;
+			case 'live': await this.toggleLive(); break;
+			case 'run': await this.run(); break;
+			case 'tour': await this.tour(); break;
+			case 'lab': await this.openLab(); break;
+			case 'settings': this.showSettings = !this.showSettings; this.refresh(); break;
+			case 'saveSettings': {
+				if (this.pi.models.some(item => item.id === message.model)) { await this.config.update('model', message.model, vscode.ConfigurationTarget.Global); }
+				if (['low', 'medium', 'high', 'xhigh'].includes(message.effort || '')) { await this.config.update('thinkingEffort', message.effort, vscode.ConfigurationTarget.Global); }
+				this.showSettings = false; this.refresh(); break;
+			}
+			case 'login': this.pi.login(); break;
+			case 'authResponse': this.pi.submitLogin(value); break;
+			case 'cancelLogin': this.pi.cancelLogin(); break;
+			case 'reconnect': this.stop(); this.pi.reconnect(); break;
+			case 'speak': this.speak(); break;
+			case 'clearChat': this.history = []; this.refresh(); break;
+			case 'openFolder': await vscode.commands.executeCommand('workbench.action.files.openFolder'); break;
+		}
+	}
+
+	private saveSession(): void { void this.context.workspaceState.update('session', { history: this.history.slice(-40), references: this.references, lesson: this.lesson }); }
+	private refresh(): void {
+		if (this.disposed) { return; }
+		clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.saveSession(), 800);
+		this.status.text = this.busy ? '$(loading~spin) Tutor' : this.live ? '$(lightbulb) Tutor' : '$(debug-pause) Tutor';
+		this.status.tooltip = this.busy || (this.live ? vscode.l10n.t('Margin Tutor · Watching while you learn') : vscode.l10n.t('Margin Tutor · Live feedback paused'));
+		const doc = this.editor?.document;
+		void this.view?.webview.postMessage({ type: 'state', goal: this.goal, live: this.live, busy: this.busy, error: this.error, notice: this.notice,
+			file: doc ? basename(doc.fileName) : '', language: doc?.languageId || '', diagnostics: doc ? vscode.languages.getDiagnostics(doc.uri).length : 0,
+			lesson: this.lesson, observation: this.observation, history: this.history, references: this.references.map(item => item.name),
+			settings: this.showSettings, connection: { ready: this.pi.ready, subscription: this.pi.subscription, message: this.pi.message, models: this.pi.models, loggingIn: this.pi.loggingIn, prompt: this.pi.loginPrompt },
+			model: this.config.get('model'), effort: this.config.get('thinkingEffort'), running: !!this.task
+		});
+	}
+
+	private async setGoal(value?: string): Promise<void> {
+		const next = value ?? await vscode.window.showInputBox({ title: vscode.l10n.t('What are you learning?'), prompt: vscode.l10n.t('Describe the assignment or the result you want to build.'), value: this.goal, ignoreFocusOut: true });
+		if (next === undefined) { return; }
+		this.stop(); this.goal = next.trim().slice(0, 20000); this.lesson = undefined; this.observation = undefined; this.notice = ''; this.error = '';
+		await this.context.workspaceState.update('goal', this.goal); await vscode.commands.executeCommand('margin.internal.clear'); this.open(); this.refresh();
+	}
+	private async toggleLive(): Promise<void> { await this.config.update('live', !this.live, vscode.ConfigurationTarget.Global); this.refresh(); }
+
+	private async attach(): Promise<void> {
+		const uris = await vscode.window.showOpenDialog({ canSelectMany: true, title: vscode.l10n.t('Attach assignment or reference text'), filters: { 'Text and source files': ['txt', 'md', 'json', 'py', 'ts', 'js', 'swift', 'html', 'css', 'c', 'cpp', 'rs', 'go'] } });
+		for (const uri of uris || []) {
+			if (this.references.length >= 6) { this.notice = vscode.l10n.t('You can attach up to six reference files.'); break; }
+			const stat = await vscode.workspace.fs.stat(uri);
+			if (stat.size > 200000) { this.notice = vscode.l10n.t('{0} is too large. Attach a text file under 200 KB.', basename(uri.fsPath)); continue; }
+			const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+			this.references = this.references.filter(item => item.name !== basename(uri.fsPath));
+			this.references.push({ name: basename(uri.fsPath), text: text.slice(0, 16000) });
+		}
+		this.refresh();
+	}
+
+	private snapshot(): { editor: vscode.TextEditor; code: string; version: number; uri: string; context: object } {
+		const editor = this.editor;
+		if (!editor || editor.document.isClosed) { throw new Error(vscode.l10n.t('Open a source file so the tutor can see your code.')); }
+		const doc = editor.document;
+		const code = doc.getText();
+		if (code.length > 90000) { throw new Error(vscode.l10n.t('This file is large. Open a smaller source file for a focused lesson.')); }
+		return { editor, code, version: doc.version, uri: doc.uri.toString(), context: {
+			assignment: this.goal, filename: basename(doc.fileName), language: doc.languageId, code,
+			documentVersion: doc.version, selection: doc.getText(editor.selection), references: this.references,
+			diagnostics: vscode.languages.getDiagnostics(doc.uri).slice(0, 30).map(item => ({ line: item.range.start.line + 1, endLine: item.range.end.line + 1, message: item.message, severity: item.severity, source: item.source })),
+			history: this.history.slice(-8), run: this.runEvidence?.uri === doc.uri.toString() ? this.runEvidence : undefined,
+			model: this.config.get('model'), effort: this.config.get('thinkingEffort')
+		} };
+	}
+	private isCurrent(snapshot: { uri: string; version: number }, controller: AbortController): boolean {
+		return !controller.signal.aborted && this.controller === controller && this.editor?.document.uri.toString() === snapshot.uri && this.editor.document.version === snapshot.version;
+	}
+	private report(error: unknown): void { if (error instanceof Error && error.message === 'cancelled') { return; } this.error = error instanceof Error ? (error.message === 'fetch failed' ? vscode.l10n.t('Could not reach Codex. Check your connection, then reconnect Pi in Tutor Settings.') : error.message) : String(error); this.refresh(); }
+
+	private async requestGuidance(kind: 'review' | 'guide', automatic = false): Promise<void> {
+		if (!automatic) { this.open(); }
+		this.stop(); this.error = ''; this.notice = '';
+		const controller = new AbortController(); this.controller = controller;
+		try {
+			const snapshot = this.snapshot();
+			this.busy = kind === 'guide' ? vscode.l10n.t('Preparing your guided lesson…') : vscode.l10n.t('Looking at your code…'); this.lastReview = Date.now(); this.refresh();
+			const text = await this.pi.prompt({ ...snapshot.context, kind, format: 'guidance' }, controller.signal);
+			if (!this.isCurrent(snapshot, controller)) { return; }
+			const result = parseGuidance(text);
+			const steps = result.steps.map(step => anchorStep(step, snapshot.code)).filter((step): step is GuideStep => !!step);
+			if (!steps.length) { this.notice = result.reason || vscode.l10n.t('No precise next step was found. Ask a question or describe your goal.'); this.observation = undefined; this.lesson = undefined; }
+			else if (kind === 'guide') { this.observation = undefined; this.lesson = { title: result.title, steps, index: 0, uri: snapshot.uri, version: snapshot.version, code: snapshot.code, stale: false }; }
+			else { this.observation = steps[0]; }
+			if (steps.length && (!automatic || steps[0].target === 'code')) { await this.showStep(!automatic); }
+		} catch (error) { if (!controller.signal.aborted) { this.report(error); } }
+		finally { if (this.controller === controller) { this.busy = ''; this.controller = undefined; this.refresh(); } }
+	}
+
+	private async showStep(reveal = true): Promise<void> {
+		const step = this.lesson?.steps[this.lesson.index] || this.observation;
+		if (!step) { return; }
+		if (this.lesson?.stale) { this.notice = vscode.l10n.t('Your code changed. Check your change to update this step.'); this.refresh(); return; }
+		if (step.target === 'code') {
+			const doc = this.editor?.document;
+			if (!doc || (this.lesson && this.lesson.uri !== doc.uri.toString())) { this.notice = vscode.l10n.t('Return to the file for this lesson.'); this.refresh(); return; }
+			const anchored = anchorStep(step, doc.getText());
+			if (!anchored) { this.notice = vscode.l10n.t('That line moved. Check your change to refresh the guidance.'); this.refresh(); return; }
+			await vscode.commands.executeCommand('margin.internal.annotate', { ...anchored, uri: doc.uri.toString(), version: doc.version, mode: this.lesson ? 'guide' : 'watch', reveal });
+		} else if (reveal) {
+			const lesson = this.lesson;
+			const index = lesson?.index;
+			const result = await vscode.commands.executeCommand<string>('margin.internal.pointAt', { ...step, stepIndex: this.lesson?.index || 0, stepCount: this.lesson?.steps.length || 1 });
+			if (result === 'clicked' && lesson && lesson === this.lesson && index === lesson.index) { await this.advance(vscode.l10n.t('You clicked the highlighted control.')); }
+			else if (result === 'unavailable') { this.notice = vscode.l10n.t('That control is currently hidden. Open it through the View menu, then try Show me again.'); this.refresh(); }
+		}
+	}
+
+	private async checkStep(): Promise<void> {
+		const lesson = this.lesson;
+		if (!lesson) { await this.requestGuidance('review'); return; }
+		const step = lesson.steps[lesson.index];
+		if (step.target !== 'code') { await this.showStep(); return; }
+		this.stop(); this.error = ''; const controller = new AbortController(); this.controller = controller;
+		try {
+			const snapshot = this.snapshot();
+			if (snapshot.uri !== lesson.uri) { throw new Error(vscode.l10n.t('Open the lesson’s source file before checking your change.')); }
+			if (step.check === 'run' && (!this.runEvidence?.finishedAt || this.runEvidence.uri !== snapshot.uri || this.runEvidence.documentVersion !== snapshot.version)) { throw new Error(vscode.l10n.t('Run this version of the file first, then check the result.')); }
+			this.busy = vscode.l10n.t('Checking your change…'); this.refresh();
+			const text = await this.pi.prompt({ ...snapshot.context, kind: 'check', format: 'guidance', previousStep: step, previousCode: lesson.code }, controller.signal);
+			if (!this.isCurrent(snapshot, controller) || this.lesson !== lesson) { return; }
+			const result = parseGuidance(text);
+			lesson.version = snapshot.version; lesson.code = snapshot.code; lesson.stale = false;
+			if (result.completed) { await this.advance(result.reason); }
+			else {
+				const revised = result.steps.map(item => anchorStep(item, snapshot.code)).find(item => !!item);
+				if (revised) { lesson.steps[lesson.index] = revised; }
+				this.notice = result.reason || vscode.l10n.t('Keep working on this step.'); await this.showStep();
+			}
+		} catch (error) { if (!controller.signal.aborted) { this.report(error); } }
+		finally { if (this.controller === controller) { this.busy = ''; this.controller = undefined; this.refresh(); } }
+	}
+	private async advance(reason: string): Promise<void> {
+		if (!this.lesson) { return; }
+		this.lesson.index++; this.notice = reason;
+		if (this.lesson.index >= this.lesson.steps.length) {
+			this.history.push({ role: 'assistant', text: vscode.l10n.t('Lesson complete. {0}\n\nReview your code to choose what to learn next.', reason) });
+			this.lesson = undefined; await vscode.commands.executeCommand('margin.internal.clear');
+		} else {
+			const doc = this.editor?.document;
+			if (doc) { this.lesson.code = doc.getText(); this.lesson.version = doc.version; }
+			this.refresh();
+			// The learner explicitly chooses Show me for the next step; never steal focus automatically.
+		}
+		this.refresh();
+	}
+	private async moreHint(): Promise<void> {
+		const step = this.lesson?.steps[this.lesson.index] || this.observation;
+		await this.chat(step ? vscode.l10n.t('Give me a slightly more specific hint for this step without doing the whole assignment: {0}. {1}', step.title, step.action) : vscode.l10n.t('What should I try next? Give me a small hint.'));
+	}
+
+	private async chat(question: string): Promise<void> {
+		this.open(); this.stop(); this.error = ''; const controller = new AbortController(); this.controller = controller;
+		try {
+			const snapshot = this.snapshot();
+			this.history.push({ role: 'user', text: question });
+			const reply: ChatMessage = { role: 'assistant', text: '' }; this.history.push(reply);
+			this.history = this.history.slice(-40); this.busy = vscode.l10n.t('Tutor is thinking…'); this.refresh();
+			const response = await this.pi.prompt({ ...snapshot.context, kind: 'chat', question }, controller.signal, delta => {
+				if (this.isCurrent(snapshot, controller)) { reply.text += delta; this.refresh(); }
+			});
+			if (this.isCurrent(snapshot, controller)) { reply.text = response; }
+		} catch (error) { if (!controller.signal.aborted) { this.report(error); } }
+		finally { if (this.controller === controller) { this.busy = ''; this.controller = undefined; this.refresh(); } }
+	}
+
+	private async run(): Promise<void> {
+		if (!vscode.workspace.isTrusted) { await vscode.commands.executeCommand('workbench.trust.manage'); return; }
+		const editor = this.editor;
+		if (!editor) { return; }
+		if (this.task) { this.task.terminate(); return; }
+		if (!await editor.document.save()) { return; }
+		const doc = editor.document;
+		const file = quoteShell(doc.uri.fsPath);
+		const node = quoteShell(this.pi.node);
+		const executable = quoteShell(join(this.context.globalStorageUri.fsPath, 'program-' + Date.now()));
+		const commands: Record<string, string> = {
+			javascript: `${node} ${file}`, typescript: `${node} --experimental-strip-types ${file}`,
+			python: `python3 -u ${file}`, swift: `swift ${file}`, shellscript: `zsh ${file}`, ruby: `ruby ${file}`,
+			go: `go run ${file}`, rust: `rustc ${file} -o ${executable} && ${executable}`,
+			c: `clang ${file} -o ${executable} && ${executable}`, cpp: `clang++ -std=c++20 ${file} -o ${executable} && ${executable}`, java: `java ${file}`
+		};
+		const command = commands[doc.languageId];
+		if (!command) { await vscode.commands.executeCommand('workbench.action.tasks.runTask'); return; }
+		await mkdir(this.context.globalStorageUri.fsPath, { recursive: true });
+		const task = new vscode.Task({ type: 'margin', file: doc.uri.toString() }, vscode.TaskScope.Workspace, vscode.l10n.t('Run {0}', basename(doc.fileName)), 'Margin', new vscode.ShellExecution(command, { cwd: dirname(doc.uri.fsPath) }));
+		task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, focus: true, clear: true, showReuseMessage: false };
+		this.runEvidence = { uri: doc.uri.toString(), documentVersion: doc.version, output: '' };
+		this.runCommand = command;
+		this.task = await vscode.tasks.executeTask(task); this.refresh();
+	}
+
+	private speak(text?: string): void {
+		this.voice?.kill();
+		const step = this.lesson?.steps[this.lesson.index] || this.observation;
+		const narration = text || (step ? `${step.title}. ${step.explanation} ${step.action}` : this.history.filter(item => item.role === 'assistant').at(-1)?.text);
+		if (!narration) { return; }
+		const child = spawn(join(this.resources, 'MarginVoice'), [], { stdio: ['pipe', 'ignore', 'ignore'] });
+		this.voice = child;
+		child.on('error', () => this.report(new Error(vscode.l10n.t('Voice narration could not start.'))));
+		child.stdin?.end(narration.slice(0, 6000));
+	}
+
+	private async openLab(): Promise<void> {
+		// globalStorageUri may use vscode-userdata; a runnable project needs a file URI.
+		const folder = vscode.Uri.file(join(this.context.globalStorageUri.fsPath, 'Lab 8-2'));
+		await mkdir(folder.fsPath, { recursive: true });
+		await cp(join(this.resources, 'Samples', 'Lab 8-2'), folder.fsPath, { recursive: true, force: false, errorOnExist: false });
+		if (!vscode.workspace.getWorkspaceFolder(folder)) {
+			await this.context.globalState.update('pendingLab', true);
+			await vscode.commands.executeCommand('vscode.openFolder', folder, { forceReuseWindow: true });
+			return;
+		}
+		const story = await readFile(join(folder.fsPath, 'ch08_textFile.txt'), 'utf8');
+		this.references = [{ name: 'ch08_textFile.txt', text: story }];
+		await this.setGoal(labGoal);
+		const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, 'yo.py'));
+		this.editor = await vscode.window.showTextDocument(doc); this.refresh();
+	}
+
+	private async tour(): Promise<void> {
+		this.open(); this.stop(); this.error = ''; this.notice = '';
+		const make = (target: GuideStep['target'], title: string, explanation: string, action: string): GuideStep => ({ target, title, explanation, action, line: 0, endLine: 0, quote: '', check: 'click' });
+		this.lesson = { title: vscode.l10n.t('Find your way around'), index: 0, uri: this.editor?.document.uri.toString() || '', version: 0, code: '', stale: false, steps: [
+			make('explorer', vscode.l10n.t('Your project files'), vscode.l10n.t('Explorer shows the files and folders in your project. Open a file here to work on it.'), vscode.l10n.t('Click Explorer in the activity bar.')),
+			make('problems', vscode.l10n.t('Understand an error'), vscode.l10n.t('Problems collects diagnostics from language extensions. Clicking an error takes you to its source line.'), vscode.l10n.t('Click the Problems tab.')),
+			make('terminal', vscode.l10n.t('Run and inspect'), vscode.l10n.t('The integrated terminal runs your program and accepts input. Margin can help you interpret a run when you ask.'), vscode.l10n.t('Click the Terminal tab.')),
+			make('extensions', vscode.l10n.t('Make it your workspace'), vscode.l10n.t('Install language tools, themes, and debuggers from Open VSX, or use Install from VSIX. This is the real Code-OSS extension system.'), vscode.l10n.t('Click Extensions in the activity bar.'))
+		] };
+		this.refresh(); await this.showStep();
+	}
+	dispose(): void { this.disposed = true; clearTimeout(this.saveTimer); this.saveSession(); this.stop(); this.voice?.kill(); for (const disposable of this.disposables) { disposable.dispose(); } }
+}
+
+export function activate(context: vscode.ExtensionContext): void { context.subscriptions.push(new Tutor(context)); }

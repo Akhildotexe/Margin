@@ -1,0 +1,201 @@
+{
+	"name": "margin-tutor",
+	"displayName": "%displayName%",
+	"description": "%description%",
+	"version": "3.0.0",
+	"publisher": "margin",
+	"license": "MIT",
+	"engines": {
+		"vscode": "^1.137.0"
+	},
+	"main": "./dist/extension.js",
+	"activationEvents": [
+		"onStartupFinished"
+	],
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": "limited",
+			"description": "%trustDescription%"
+		}
+	},
+	"contributes": {
+		"viewsContainers": {
+			"secondarySidebar": [
+				{
+					"id": "margin-coach",
+					"title": "%viewTitle%",
+					"icon": "media/mark.svg"
+				}
+			]
+		},
+		"views": {
+			"margin-coach": [
+				{
+					"id": "margin.tutor",
+					"name": "%viewTitle%",
+					"type": "webview",
+					"icon": "media/mark.svg",
+					"visibility": "visible"
+				}
+			]
+		},
+		"commands": [
+			{
+				"command": "margin.open",
+				"title": "%open%",
+				"category": "Margin",
+				"icon": "$(lightbulb)"
+			},
+			{
+				"command": "margin.review",
+				"title": "%review%",
+				"category": "Margin",
+				"icon": "$(lightbulb)"
+			},
+			{
+				"command": "margin.guide",
+				"title": "%guide%",
+				"category": "Margin",
+				"icon": "$(compass)"
+			},
+			{
+				"command": "margin.explain",
+				"title": "%explain%",
+				"category": "Margin"
+			},
+			{
+				"command": "margin.setGoal",
+				"title": "%setGoal%",
+				"category": "Margin"
+			},
+			{
+				"command": "margin.run",
+				"title": "%run%",
+				"category": "Margin",
+				"icon": "$(play)"
+			},
+			{
+				"command": "margin.tour",
+				"title": "%tour%",
+				"category": "Margin"
+			},
+			{
+				"command": "margin.toggleLive",
+				"title": "%toggleLive%",
+				"category": "Margin"
+			},
+			{
+				"command": "margin.settings",
+				"title": "%settings%",
+				"category": "Margin",
+				"icon": "$(settings-gear)"
+			},
+			{
+				"command": "margin.openLab",
+				"title": "%openLab%",
+				"category": "Margin"
+			}
+		],
+		"keybindings": [
+			{
+				"command": "margin.review",
+				"key": "ctrl+alt+h",
+				"mac": "cmd+alt+h",
+				"when": "editorTextFocus"
+			},
+			{
+				"command": "margin.guide",
+				"key": "ctrl+alt+g",
+				"mac": "cmd+alt+g",
+				"when": "editorTextFocus"
+			},
+			{
+				"command": "margin.explain",
+				"key": "ctrl+alt+e",
+				"mac": "cmd+alt+e",
+				"when": "editorHasSelection"
+			},
+			{
+				"command": "margin.run",
+				"key": "ctrl+alt+r",
+				"mac": "cmd+r",
+				"when": "editorTextFocus"
+			}
+		],
+		"menus": {
+			"editor/title": [
+				{
+					"command": "margin.run",
+					"group": "navigation@0",
+					"when": "resourceScheme == file"
+				},
+				{
+					"command": "margin.review",
+					"group": "navigation@1",
+					"when": "resourceScheme == file"
+				}
+			],
+			"editor/context": [
+				{
+					"command": "margin.explain",
+					"group": "margin@1"
+				},
+				{
+					"command": "margin.guide",
+					"group": "margin@2"
+				}
+			],
+			"view/title": [
+				{
+					"command": "margin.settings",
+					"when": "view == margin.tutor",
+					"group": "navigation"
+				}
+			]
+		},
+		"configuration": {
+			"title": "Margin",
+			"properties": {
+				"margin.live": {
+					"type": "boolean",
+					"default": true,
+					"description": "%liveDescription%"
+				},
+				"margin.model": {
+					"type": "string",
+					"default": "gpt-5.6-sol",
+					"description": "%modelDescription%"
+				},
+				"margin.thinkingEffort": {
+					"type": "string",
+					"enum": [
+						"low",
+						"medium",
+						"high",
+						"xhigh"
+					],
+					"default": "medium",
+					"description": "%effortDescription%"
+				},
+				"margin.pauseSeconds": {
+					"type": "number",
+					"default": 4,
+					"minimum": 2,
+					"maximum": 30,
+					"description": "%pauseDescription%"
+				}
+			}
+		},
+		"configurationDefaults": {
+			"basedpyright.importStrategy": "useBundled",
+			"workbench.colorTheme": "Default Dark Modern",
+			"workbench.startupEditor": "none",
+			"workbench.secondarySideBar.defaultVisibility": "visibleInWorkspace",
+			"window.commandCenter": true,
+			"editor.minimap.enabled": true,
+			"editor.fontSize": 14,
+			"terminal.integrated.fontSize": 13,
+			"chat.disableAIFeatures": true
+		}
+	}
+}
