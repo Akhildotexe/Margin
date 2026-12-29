@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{cspSource}}; script-src 'nonce-{{nonce}}'; img-src {{cspSource}} data:;">
-<link rel="stylesheet" href="{{style}}"><title>Margin Tutor</title>
+<link rel="stylesheet" href="{{style}}"><title>Margo · Margin Tutor</title>
 </head>
 <body>
 <header>
   <button id="live" class="status-pill" aria-pressed="true"><span class="dot"></span><span id="live-label">Live help</span></button>
-  <button data-command="settings" id="model-label" class="quiet">Tutor settings</button>
+  <button data-command="chooseTutor" id="model-label" class="quiet" aria-haspopup="dialog" title="Choose Margo’s model" aria-label="Choose Margo’s model">Choose model</button>
 </header>
 <aside id="typing-note" hidden aria-label="Live feedback">
 <div class="section-heading"><strong id="typing-line"></strong><span id="typing-source"></span></div>
@@ -17,16 +17,16 @@
 <main id="scroll-area">
 <section id="settings" hidden aria-label="Tutor settings">
 <div class="section-heading"><h2>Connection</h2><button data-command="settings" class="quiet">Done</button></div>
-<p id="connection-message"></p><button data-command="agents" class="quiet">Agents &amp; usage ↗</button>
-<div class="button-row"><button id="login" data-command="login">Sign in with ChatGPT</button><button data-command="reconnect" class="secondary">Reconnect tutor</button></div>
-<label for="model">Model</label><select id="model"></select><label id="effort-label" for="effort">Thinking effort</label><select id="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option></select>
+<p id="connection-message"></p><button data-command="chooseTutor" class="secondary">Choose Margo’s model</button><button data-command="agents" class="quiet">Usage ↗</button>
+<div class="button-row"><button id="login" data-command="login">Sign in with ChatGPT</button><button id="reconnect" data-command="reconnect" class="secondary">Reconnect tutor</button></div>
+<label id="model-title" for="model">Model</label><select id="model"></select><label id="effort-label" for="effort">Thinking effort</label><select id="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option></select>
 <h2 class="feedback-settings">Live feedback</h2>
 <label class="typing-setting"><input id="typing-hints" type="checkbox"> Show local hints while typing</label>
 <p class="muted small">Local hints and example matching work without signing in.</p>
 <label class="typing-setting"><input id="follow-cursor" type="checkbox"> Follow my cursor in the editor</label>
-<p class="muted small">Turn this off to show the pointer only when Margin has a hint.</p>
+<p class="muted small">Turn this off to show the pointer only when Margo has a hint.</p>
 <label for="review-delay" class="typing-setting">Review delay in seconds<input id="review-delay" type="number" min="0.4" max="30" step="any" required></label>
-<p class="muted small">After you pause, Codex can review your code, goal, diagnostics and attached context. Pause live help to stop automatic reviews and suggestions.</p>
+<p class="muted small">After you pause, your selected model can review your code, goal, diagnostics and attached context. Pause live help to stop automatic reviews and suggestions.</p>
 <button id="save-settings">Save settings</button>
 </section>
 <div id="workspace">
@@ -58,8 +58,8 @@
 <p id="starter-goal"></p><p id="starter-next"></p>
 <button data-command="run" id="starter-run">Run</button>
 </section>
+<section id="conversation" aria-label="Conversation with Margo"></section>
 <div id="notice" class="notice" role="status" hidden></div><div id="error" class="error" role="alert" hidden></div>
-<section id="conversation" aria-label="Conversation"></section>
 <div id="busy" class="busy" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="busy-text"></span><button data-command="stop" class="quiet">Stop</button></div>
 
 <div id="actions">
@@ -89,7 +89,7 @@
 </div>
 </main>
 <footer id="composer">
-  <div class="agent-tools"><button id="agent-select" type="button" data-command="agents" class="quiet" title="Switch agent and view usage limits" aria-haspopup="dialog"><span class="agent-light"></span><span id="agent-name">ChatGPT</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><span id="agent-mode"></span></div>
+  <div class="agent-tools"><button id="agent-select" type="button" data-command="agents" class="quiet" title="Manage Margo’s providers and usage limits" aria-haspopup="dialog"><span class="agent-light" aria-hidden="true">✦</span><span id="agent-name">Margo</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></div>
   <form id="ask-form">
     <div id="references"></div>
     <label class="sr-only" id="prompt-label" for="ask-input">Describe what you want to do</label>

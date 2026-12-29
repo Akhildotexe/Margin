@@ -5,6 +5,7 @@
 
 import { mkdir, rmdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { webProject } from './webProjects.ts';
 
 export type StartStyle = 'tutor' | 'build';
 export type ProjectLanguage = 'python' | 'javascript' | 'typescript' | 'html' | 'java' | 'swift' | 'cpp' | 'c' | 'go' | 'ruby' | 'rust';
@@ -139,6 +140,14 @@ export function planProject(idea: string, style: StartStyle, selected?: string):
 		plan.next = build ? 'Press ⌘R. Take turns choosing squares 1 through 9. Can you make three in a row?' :
 			'Press ⌘R to see the board. Add ' + (language === 'python' ? 'cells[4] = "X"' : 'cells[4] = "X";') + ' just before the last draw() call, then run again to claim the center.';
 	} else if (language === 'html') {
+		const project = webProject(goal);
+		if (project) {
+			plan.folder = project.folder;
+			plan.intro = build ? project.intro : 'Start with the layout for ' + project.title + ' and add the interactions one step at a time.';
+			plan.code = project.page(build);
+			plan.next = 'Press ⌘R to open the page. ' + (build ? project.next : 'Edit the heading inside <h1>, save and refresh. Then ask me how to wire up the first control.');
+			return plan;
+		}
 		plan.folder = 'my-website';
 		plan.intro = build ? 'I’ll make a small page with a light and dark theme.' : 'Let’s start with one headline you can change in the browser.';
 		if (build) { plan.code = website; }

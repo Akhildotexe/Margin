@@ -44,17 +44,33 @@ await writeFile(ts, guided ? await readFile('margin/samples/main.ts', 'utf8') : 
 const development = join(sandbox, 'margin-tutor');
 const fixtureLog = join(sandbox, 'events.jsonl');
 if (fixture) {
-  // Only override the bridge in a throwaway extension. The signed bundle and user's profile stay intact.
+  // Override login only in the throwaway extension. The signed bundle and user's profile stay intact.
   const extension = resolve(app, '../../Resources/app/extensions/margin-tutor');
   await mkdir(join(development, 'resources/Harness'), { recursive: true });
   for (const item of ['package.json', 'package.nls.json', 'dist', 'media']) {
     await cp(join(extension, item), join(development, item), { recursive: true });
   }
-  await symlink(join(extension, 'resources/Runtime'), join(development, 'resources/Runtime'));
+  const runtime = join(development, 'resources/Runtime');
+  if (!agents && !unresponsive) {
+    await mkdir(runtime);
+    for (const name of ['node', 'MarginSignIn']) {
+      await symlink(join(extension, 'resources/Runtime', name), join(runtime, name === 'node' ? name : 'check'));
+    }
+    // Exercise the signed helper in check-only mode. Never launch a browser for a test account.
+    await writeFile(join(runtime, 'MarginSignIn'), `#!/bin/sh
+"$(dirname "$0")/check" --check || exit 1
+echo checked >> "$HOME/browser-checks"
+`, { mode: 0o700 });
+  } else {
+    await symlink(join(extension, 'resources/Runtime'), runtime);
+  }
   if (agents) {
+    await cp(join(extension, 'resources/Harness/prompts.cjs'), join(development, 'resources/Harness/prompts.cjs'));
     await cp(join(extension, 'resources/Harness/claude-status.mjs'), join(development, 'resources/Harness/claude-status.mjs'));
     await mkdir(join(sandbox, '.local/bin'), { recursive: true });
     const quote = value => "'" + value.replaceAll("'", "'\\\\''") + "'";
+    await writeFile(join(sandbox, '.local/bin/agy'), '#!/bin/sh\nif [ "$1" = login ]; then if [ "$2" = --status ]; then test -f "$HOME/agy-login"; else touch "$HOME/agy-login"; fi; exit $?; fi\necho launched > "$HOME/agy-launched"\nread answer\n', { mode: 0o700 });
+    await writeFile(join(sandbox, '.local/bin/copilot'), '#!/bin/sh\n[ "$1" = login ] || exit 1\necho sign-in > "$HOME/copilot-login"\n', { mode: 0o700 });
     const driver = quote(resolve('margin/tests/claude-terminal-fixture.mjs'));
     await writeFile(join(sandbox, '.local/bin/claude'), '#!/bin/sh\nexec ' + quote(process.execPath) + ' ' + driver + ' "$@"\n', { mode: 0o700 });
   }
@@ -98,7 +114,7 @@ async function screenshot(name) {
   await page.screenshot({ path: join(output, name + '.png'), scale: 'css' });
 }
 
-async function followMouse() {
+async function followMouse(captureName = '00-follow') {
   const pointer = page.locator('.margin-pointer[data-mode=follow]:visible');
   const bounds = await page.locator('.monaco-editor.focused').first().boundingBox();
   const x = Math.round(bounds.x + bounds.width * .35);
@@ -110,11 +126,16 @@ async function followMouse() {
     return;
   }
   await pointer.waitFor({ timeout: 2200 });
-  await until(async () => {
-    const rect = await pointer.boundingBox();
-    return rect && Math.abs(rect.x - x - 16) <= 2 && Math.abs(rect.y - y - 14) <= 2;
+  // Measure both endpoints after the spring settles. It can pass the target
+  // once while still moving, particularly on high refresh rate displays.
+  const settled = (dx,dy) => until(async () => {
+    const first = await pointer.boundingBox();
+    if (!first || Math.abs(first.x - x - dx - 16) > 2 || Math.abs(first.y - y - dy - 14) > 2) return false;
+    await delay(60);
+    const second = await pointer.boundingBox();
+    return second && first.x === second.x && first.y === second.y && second;
   }, 'pointer settling near mouse', 2000);
-  const before = await pointer.boundingBox();
+  const before = await settled(0,0);
   await page.mouse.move(x + 132, y - 96);
   const samples = await pointer.evaluate(async element => {
     const trace = [];
@@ -125,18 +146,32 @@ async function followMouse() {
     }
     return trace;
   });
-  // The buddy rides a spring, so let its small overshoot settle before measuring.
-  const after = await until(async () => {
-    const [first, second] = [await pointer.boundingBox(), await delay(60).then(() => pointer.boundingBox())];
-    return first && second && first.x === second.x && first.y === second.y && second;
-  }, 'pointer settling after a move', 2000);
+  const after = await settled(132,-96);
   assert.ok(samples.some(([left]) => left > before.x && left < after.x - 3), 'the pointer jumped instead of gliding');
   assert.ok(Math.abs(after.x - before.x - 132) <= 2 && Math.abs(after.y - before.y + 96) <= 2, 'pointer failed to follow');
   assert.equal(await pointer.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
   result.movement = { from: [before.x, before.y], to: [after.x, after.y], positions: new Set(samples.map(String)).size };
-  await screenshot('00-follow');
-  // It keeps the learner company: after a quiet moment it dims in place.
+  // Capturing the window can restore the physical macOS cursor and send
+  // mouseleave. Verify the idle transition before taking the screenshot.
   await page.locator('.margin-pointer.resting[data-mode=follow]:visible').waitFor({ timeout: 3200 });
+  await screenshot(captureName);
+}
+
+// The companion deliberately hides on blur and must follow again when
+// the editor gets focus. Repeat with a fresh mouse move on each return.
+async function exercisePointer() {
+  await page.locator('.margin-pill.offline').first().waitFor({ state: 'attached', timeout: 20000 });
+  const tutor = await tutorFrame();
+  const lines = page.locator('.monaco-editor .view-lines').first();
+  const cursor = page.locator('.margin-pointer[data-mode=follow]:visible');
+  for (let i = 0; i < 3; i++) {
+    await lines.click({position:{x:30,y:12}});
+    await page.locator('.monaco-editor.focused .view-lines').first().waitFor();
+    await followMouse('pointer-idle-' + (i + 1));
+    await tutor.locator('#ask-input').click();
+    await cursor.waitFor({state:'hidden',timeout:1500});
+  }
+  result.checks = ['three mouse glides, idle transitions, blur and return to editor'];
 }
 async function focusFile(name) {
   const tab = page.locator('.tab').filter({ hasText: name }).first();
@@ -291,6 +326,7 @@ async function exerciseTyping() {
   await delay(600);
   assert.equal(await note.count(), 0, 'dismissed notes returned early');
   await page.locator('.margin-pill.offline').first().click();
+  await page.locator('.quick-input-widget .monaco-list-row').filter({ hasText: 'Codex' }).first().click();
   await page.locator('dialog.margin-signin').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('dialog.margin-signin').waitFor({ state: 'hidden' });
@@ -417,6 +453,7 @@ try {
   else if (preferences) await exerciseSettings();
   else if (guided) await exerciseGuide();
   else if (layout) await exerciseLayout();
+  else if (process.argv.includes('--pointer')) await exercisePointer();
   else await exerciseTyping();
   await writeFile(join(output, 'results.json'), JSON.stringify(result, null, 2));
   console.log('MARGIN_TYPING_PASS', JSON.stringify(result));
@@ -425,6 +462,10 @@ try {
   if (page) {
     await screenshot('failure').catch(() => {});
     console.error('Workbench:', await page.locator('.margin-note:visible, .margin-hint:visible, .margin-pill:visible').allInnerTexts().catch(() => []));
+    console.error('Focus and pointer', await page.evaluate(() => ({
+      window: document.hasFocus(), editor: !!document.querySelector('.monaco-editor.focused'),
+      pointers: Array.from(document.querySelectorAll('.margin-pointer'), e => ({ hidden: e.hidden, mode: e.dataset.mode, resting: e.classList.contains('resting') }))
+    })).catch(() => undefined));
   }
   throw error;
 } finally {
@@ -440,13 +481,14 @@ try {
 
 async function exerciseReconnect() {
   const tutor = await tutorFrame();
-  await tutor.locator('#model-label[data-command="login"]').click();
+  await tutor.locator('#model-label[data-command="chooseTutor"]').click();
+  await page.locator('.quick-input-widget .monaco-list-row').filter({hasText:'Codex'}).first().click();
   const signin = page.locator('dialog.margin-signin');
   const reconnect = signin.getByRole('button', { name: 'Reconnect tutor', exact: true });
   const login = signin.getByRole('button', { name: 'Continue with ChatGPT', exact: true });
   for (const stage of ['startup', 'preparing-browser']) {
     await reconnect.waitFor({ timeout: 23000 });
-    await tutor.locator('#model-label').filter({ hasText: 'Reconnect tutor' }).waitFor();
+    await tutor.locator('#model-label').filter({ hasText: 'Choose model' }).waitFor();
     await screenshot('reconnect-' + stage);
     assert.ok(await reconnect.isEnabled());
     await reconnect.click();
@@ -517,10 +559,50 @@ async function exerciseSettings() {
   result.checks = ['gear', 'theme switching', 'tutor', 'search', 'empty state', 'Escape', 'keyboard shortcut', 'profile persistence', 'full catalog', 'workspace setting and reset', 'extension setting', 'advanced editor'];
 }
 
+async function exerciseTutorScroll(tutor) {
+  const frame = await tutor.frameElement();
+  const previous = await frame.evaluate(node => node.style.cssText);
+  const area = tutor.locator('#scroll-area');
+  const measure = () => area.evaluate(node => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const card = rect('#walkthrough');
+    return {
+      width: innerWidth, top: node.scrollTop, gap: [card.left, innerWidth - card.right],
+      controls: [rect('#live').top, rect('#ask-form').bottom],
+      inset: [rect('#live').left, rect('#ask-form').left],
+      overflow: node.scrollWidth - node.clientWidth, pageScroll: window.scrollY,
+    };
+  });
+  try {
+    for (const width of [298, 256]) {
+      await frame.evaluate((node, width) => {
+        node.style.width = width + 'px';
+        node.style.height = '405px';
+      }, width);
+      await until(() => tutor.evaluate(w => innerWidth === w && innerHeight === 405, width), 'compact Tutor');
+      await area.evaluate(node => { node.scrollTop = 0; });
+      await delay(300);
+      const before = await measure();
+      await area.hover();
+      await page.mouse.wheel(0, 84);
+      await until(async () => (await measure()).top > 0, 'Tutor wheel scroll', 2000);
+      const after = await measure();
+      assert.deepEqual(after.controls, before.controls);
+      assert.deepEqual(after.gap, before.gap);
+      assert.equal(after.pageScroll, 0);
+      assert.ok(after.overflow <= 1 && after.gap.concat(after.inset).every(n => Math.abs(n - after.gap[0]) <= 1), JSON.stringify(after));
+      console.log('Tutor scroll', after);
+      await screenshot('scroll-' + width);
+    }
+  } finally {
+    await frame.evaluate((node, css) => { node.style.cssText = css; }, previous);
+    await area.evaluate(node => { node.scrollTop = 0; });
+  }
+}
 async function exerciseGuide() {
   const tutor = await tutorFrame();
   const card = page.locator('.margin-hint:visible').first();
-  await until(async () => (await tutor.locator('#model-label').textContent()).includes('Codex'), 'Pi connection');
+  await until(async () => (await tutor.locator('#connection-message').textContent()).includes('Codex'), 'Pi connection');
   if (fixture) {
     await tutor.locator('#chat-mode').click();
     await tutor.locator('#ask-input').fill('How do I calculate an average?');
@@ -543,6 +625,7 @@ async function exerciseGuide() {
     await card.getByRole('button', { name: 'Why?' }).click();
     assert.match(await card.locator('.margin-hint-explanation').innerText(), /one score/);
     await screenshot('00-guided-why');
+    await exerciseTutorScroll(tutor);
     await page.keyboard.press('Escape');
     await card.locator('.margin-hint-pill:visible').waitFor();
     await card.locator('.margin-hint-pill').click();
@@ -615,7 +698,7 @@ async function exerciseGuide() {
     await screenshot('04-automatic');
     await tutor.locator('#tools-toggle').click();
     await tutor.locator('[data-command=review]').click();
-    await tutor.locator('#model-label').filter({ hasText: 'Sign in with ChatGPT' }).waitFor();
+    await tutor.locator('#model-label').filter({ hasText: 'Choose model' }).waitFor();
     assert.match(await tutor.locator('#error').innerText(), /Sign in again/);
     assert.doesNotMatch(await tutor.locator('body').innerText(), /invalid_refresh_token/);
     await screenshot('05-auth-recovery');
@@ -626,8 +709,15 @@ async function exerciseGuide() {
     await feed.getByText('Your ChatGPT session ended').waitFor();
     await feed.getByRole('button', { name: 'Sign in', exact: true }).click();
     await signin.getByText('Sign in again', { exact: true }).waitFor();
+    const browserChecks = async () => (await readFile(join(sandbox, 'browser-checks'), 'utf8').catch(() => '')).split('checked').length - 1;
     const connect = async () => {
+      const before = await browserChecks();
       await signin.getByRole('button', { name: 'Continue with ChatGPT' }).click();
+      await until(async () => await browserChecks() === before + 1, 'automatic default browser handoff');
+      if (!before) {
+        await signin.getByRole('button', { name: 'Open browser again' }).click();
+        await until(async () => await browserChecks() === 2, 'retry default browser handoff');
+      }
       await signin.locator('summary').click();
       assert.equal(await signin.locator('input').getAttribute('type'), 'password');
       assert.equal(await signin.locator('input').inputValue(), '');
@@ -637,7 +727,8 @@ async function exerciseGuide() {
     await signin.getByRole('button', { name: 'Cancel sign-in' }).click();
     await signin.waitFor({ state: 'hidden' });
     await delay(260);
-    await tutor.locator('#model-label').filter({ hasText: 'Sign in with ChatGPT' }).click();
+    await tutor.locator('#model-label').filter({ hasText: 'Choose model' }).click();
+    await page.locator('.quick-input-widget .monaco-list-row').filter({hasText:'Codex'}).first().click();
     await connect();
     await signin.locator('input').fill('example-failure');
     await signin.locator('input').press('Enter');
@@ -647,9 +738,10 @@ async function exerciseGuide() {
     await signin.locator('input').fill('example-success');
     await signin.getByRole('button', { name: 'Finish sign-in' }).click();
     await signin.getByText('ChatGPT is connected').waitFor();
+    assert.equal(await browserChecks(), 4);
     await screenshot('06-connected');
     await signin.getByRole('button', { name: 'Back to Margin' }).click();
-    await tutor.locator('#model-label').filter({ hasText: 'Codex' }).waitFor();
+    await tutor.locator('#connection-message').filter({ hasText: 'Codex' }).waitFor({state:'attached'});
     await bell.click();
     assert.doesNotMatch(await feed.innerText(), /sign in|session ended/i);
     await page.keyboard.press('Escape');
@@ -662,5 +754,5 @@ async function exerciseGuide() {
     await page.keyboard.press('Escape');
   }
   result.checks = ['guided text match', 'Tab accepts ghost text', 'pending only during review', 'step transition', 'retained keyboard focus'];
-  if (fixture) result.checks.push('chat, line break, clear and switch to guide', 'Why, fold and reopen', 'restored partial step across files', 'no completion requests during local match', 'aborted stale response', 'local hint to goal review', 'expired sign-in', 'cancel and ignore a late reply', 'recover from a failed sign-in', 'successful simulated reconnect', 'plan limit notification');
+  if (fixture) result.checks.push('chat, line break, clear and switch to guide', 'Why, fold and reopen', 'restored partial step across files', 'no completion requests during local match', 'aborted stale response', 'local hint to goal review', 'expired sign-in', 'direct default browser sign-in and reopen', 'cancel and ignore a late reply', 'recover from a failed sign-in', 'successful simulated reconnect', 'plan limit notification');
 }

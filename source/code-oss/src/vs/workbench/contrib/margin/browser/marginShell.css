@@ -3,27 +3,23 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/*
- * Margin's own shell. Every pane floats as a rounded card on one calm canvas, and the
- * companion blue is the only accent. Geometry is untouched: panes are clipped, never
- * resized, so the workbench grid, sashes and editor measurements stay exact.
- */
+/* Reserve FLOATING_PANEL_MARGIN on each side in the grid layout, keeping the
+   rounded edges clear of scrollbars, editor tabs and resize handles. */
 .monaco-workbench {
-	--margin-pane-radius: 19px;
-	--margin-pane-gap: 4px;
+	--margin-pane-radius: 18px;
 	--margin-control-radius: 11px;
 }
-
-/* Panes: clip each part to an inset rounded card so the canvas shows between them. */
-.monaco-workbench .part.sidebar,
-.monaco-workbench .part.auxiliarybar,
-.monaco-workbench .part.panel,
-.monaco-workbench .part.editor {
-	clip-path: inset(var(--margin-pane-gap) round var(--margin-pane-radius));
+.monaco-workbench:not(.floating-panels) :is(.part.sidebar, .part.auxiliarybar, .part.panel),
+.monaco-workbench:not(.floating-panels) .part.editor:not(.modal-editor-part):not(:has(> .content.auxiliary)) {
+	margin: 4px;
+	border-radius: var(--margin-pane-radius);
 }
-/* The tutor iframe floats at the workbench root, outside the pane's clip. */
+.monaco-workbench:not(.floating-panels):not(.hc-black):not(.hc-light) :is(.part.sidebar, .part.auxiliarybar, .part.panel) {
+	border-color: transparent !important;
+}
+/* Tutor is rendered in a separate overlay above the pane, below its title. */
 .monaco-workbench:not(.floating-panels) .webview-overlay-content[data-view-type="margin.tutor"] {
-	clip-path: inset(0 var(--margin-pane-gap) var(--margin-pane-gap) round 0 0 var(--margin-pane-radius) var(--margin-pane-radius));
+	border-radius: 0 0 var(--margin-pane-radius) var(--margin-pane-radius);
 }
 .monaco-workbench .part.editor > .content { background: var(--vscode-editor-background); }
 .monaco-workbench .part.sidebar > .title,
@@ -74,24 +70,16 @@
 .monaco-workbench .part.panel > .title .composite-bar .action-item .active-item-indicator { display: none; }
 .monaco-workbench .part > .header-or-footer .composite-bar .actions-container { gap: 2px; }
 
-/* Rows: selection and hover are rounded chips inset from the pane edge. */
+/* Keep the selection inside the full-width file tree. */
 .monaco-workbench .part.sidebar .monaco-list .monaco-list-row,
-.monaco-workbench .part.auxiliarybar .monaco-list .monaco-list-row,
+.monaco-workbench .part.auxiliarybar .monaco-list .monaco-list-row { clip-path: inset(0 3px round 5px); }
 .monaco-workbench .quick-input-widget .monaco-list .monaco-list-row { clip-path: inset(0 5px round 9px); }
 
-/* Tabs: pills on the editor card. The open file is the lit one. */
-.monaco-workbench .part.editor .tabs-container { padding-left: 6px; }
+/* Attached tabs use the editor's own tab height and scroll calculations. */
 .monaco-workbench .part.editor .tabs-container > .tab {
-	height: calc(var(--editor-group-tab-height) - 10px);
-	margin: 5px 2px;
-	border-radius: var(--margin-control-radius);
-	border: 0 !important;
+	border-radius: 5px 5px 0 0;
 	transition: background-color 120ms ease-out, color 120ms ease-out;
 }
-.monaco-workbench .part.editor .tabs-container > .tab .tab-border-top-container,
-.monaco-workbench .part.editor .tabs-container > .tab .tab-border-bottom-container { display: none; }
-.monaco-workbench .part.editor .title .tabs-and-actions-container { background: var(--vscode-editorGroupHeader-tabsBackground); }
-
 /* Panel tabs: plain words, the current one in a pill. */
 .monaco-workbench .part.panel > .title .composite-bar .action-item .action-label { text-transform: none; font-size: 12px; }
 
@@ -118,10 +106,8 @@
 .monaco-workbench .monaco-hover.workbench-hover, .monaco-workbench .monaco-editor .find-widget { border-radius: 14px; }
 .monaco-workbench .monaco-editor .find-widget .monaco-inputbox { border-radius: 9px; }
 
-/* Scrollbars: thin rounded thumbs. */
-.monaco-workbench .monaco-scrollable-element > .scrollbar > .slider { border-radius: 999px; }
-
-.hc-black .part, .hc-light .part { clip-path: none !important; }
+/* Leave the track and the draggable thumb at their native dimensions. */
+.monaco-workbench .monaco-scrollable-element > .scrollbar > .slider { border-radius: 4px; }
 
 /* Canvas: one soft glow sits behind everything, and the window chrome is glass over it. */
 .monaco-workbench {
@@ -155,8 +141,7 @@
 	transition: border-color 140ms ease-out, background-color 140ms ease-out;
 }
 
-/* The open file's tab carries the accent. Close buttons wait for the pointer. */
-.monaco-workbench .part.editor .tabs-container > .tab.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--margin-buddy) 46%, transparent); }
+/* Close buttons wait for the pointer. */
 .monaco-workbench .part.editor .tabs-container > .tab:not(.active):not(:hover):not(.dirty) .tab-actions { opacity: 0; }
 .monaco-workbench .part.editor .tabs-container > .tab .tab-actions { transition: opacity 120ms ease-out; }
 .monaco-workbench .part.editor .tabs-container > .tab.dirty > .tab-actions .action-label:not(:hover)::before { color: var(--margin-buddy-light); }

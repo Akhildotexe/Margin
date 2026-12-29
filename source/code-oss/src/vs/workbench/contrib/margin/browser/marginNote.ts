@@ -114,7 +114,7 @@ export class MarginNote extends Disposable {
 		this.root.classList.toggle('cleared', note.kind === 'cleared');
 		this.icon.className = 'codicon codicon-' + (note.kind === 'problem' ? 'warning' : note.kind === 'cleared' ? 'check' : 'lightbulb');
 		this.location.textContent = localize('margin.noteLocation', "Line {0}", note.line);
-		this.source.textContent = note.source || (note.kind === 'problem' ? localize('margin.diagnostic', "Diagnostic") : localize('margin.local', "Margin"));
+		this.source.textContent = note.source || (note.kind === 'problem' ? localize('margin.diagnostic', "Diagnostic") : localize('margin.local', "Margo"));
 		const message = note.message.slice(0, 180);
 		if (this.message.textContent !== message) {
 			// One span per word lets the sentence arrive like speech. Spaces stay real text.

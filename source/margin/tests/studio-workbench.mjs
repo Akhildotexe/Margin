@@ -18,7 +18,7 @@ const folderTest = mode.startsWith('open-folder');
 const home = folderTest || ['home', 'lesson', 'clean', 'home-before'].includes(mode);
 const trust = ['trust', 'trusted', 'trust-before', 'trusted-before'].includes(mode);
 const restricted = ['restricted', 'lesson'].includes(mode);
-const file = join(project, mode === 'notices' ? 'practice.js' : 'discount.py');
+const file = join(project, mode === 'notices' ? 'practice.js' : mode === 'icons' ? 'main.py' : 'discount.py');
 const config = join(project, '.vscode/mcp.json');
 const log = join(project, 'calls.jsonl');
 const app = resolve(packagedApp, 'Contents/MacOS/Margin');
@@ -30,6 +30,22 @@ await mkdir(join(project, '.vscode'), { recursive: true });
 await mkdir(join(env, 'User'), { recursive: true });
 await writeFile(file, mode === 'notices' ? 'throw new Error("Sample run failed");\n' : '# Apply a discount to large orders.\nprices = [12, 18, 15]\ntotal = sum(prices)\n\n');
 await writeFile(join(project, 'scores.ts'), 'const scores = [82, 95, 71, 88];\n\n');
+const iconSamples = {
+  'main.py': 'python', 'scores.ts': 'typescript', 'client.js': 'javascript',
+  'index.html': 'html', 'styles.css': 'css', 'App.swift': 'swift', 'Main.java': 'java',
+  'hello.go': 'go', 'math.cpp': 'cpp', 'server.rs': 'rust', 'Game.cs': 'csharp',
+  'Profile.tsx': 'react_ts', 'logic.rb': 'ruby', 'screen.kt': 'kotlin', 'plot.ipynb': 'jupyter',
+};
+if (mode === 'icons') {
+  for (const name of Object.keys(iconSamples)) await writeFile(join(project, name), '', { flag: 'a' });
+}
+if (mode.startsWith('editor-focus')) {
+  await writeFile(file, '# Build a Python chatbot that can answer a greeting, ask someone about their day, and handle unfamiliar messages.\nmessage = input("Say something: ")\nif message == "hello":\n    print("Hello!")\nelse:\n    print("How are you?")\n');
+}
+if (mode === 'codemap') {
+  await writeFile(file, Array.from({ length: 400 }, (_, i) =>
+    `def discount_${i}(total: float) -> float:\n    if total >= ${i + 10}:\n        return total * 0.9\n    return total\n\n`).join(''));
+}
 await copyFile('margin/tests/mcp-fixture.mjs', join(project, 'calculator.mjs'));
 await writeFile(join(env, 'User/settings.json'), JSON.stringify(mode === 'clean' ? {} : {
   'workbench.colorTheme': theme, ...(home ? {} : { 'workbench.startupEditor': 'none' }), 'workbench.tips.enabled': false,
@@ -49,6 +65,19 @@ if (mode === 'responsive' || mode === 'navigation') {
 }
 const workspaceFile = join(tmp, 'Class.code-workspace');
 const second = join(tmp, 'Lab');
+if (mode === 'discovery') {
+  const url = 'https://example.org/api/mcp/mcp';
+  await mkdir(join(tmp, '.codex'));
+  await mkdir(join(project, '.cursor'));
+  await mkdir(join(project, '.codex'));
+  await mkdir(join(project, 'Studio'));
+  await writeFile(join(project, 'CLAUDE.md'), 'Review videos with the Flask MCP.');
+  await writeFile(join(project, 'Studio', '.mcp.json'), JSON.stringify({mcpServers:{nested:{command:'do-not-launch'}}}));
+  await writeFile(join(project, '.cursor/mcp.json'), JSON.stringify({mcpServers:{design:{url:'https://example.net/mcp'}}}));
+  await writeFile(join(project, '.codex/config.toml'), '[mcp_servers.photos]\nurl = "https://example.org/mcp"');
+  await writeFile(join(tmp, '.claude.json'), JSON.stringify({mcpServers:{flask:{type:'http',url}}}));
+  await writeFile(join(tmp, '.codex/config.toml'), '[mcp_servers.flask]\nurl="' + url + '"\n[mcp_servers.private]\ncommand="node"\nargs=["fixture-not-for-display"]');
+}
 if (mode === 'folders') {
   await mkdir(second);
   await writeFile(join(project, '.mcp.json'), JSON.stringify({ mcpServers: { standalone: { url: 'https://example.org/mcp' } } }));
@@ -74,7 +103,7 @@ if (mode === 'market') {
 const child = spawn(app, ['--user-data-dir', env, '--extensions-dir', join(tmp, 'ext'), '--remote-debugging-port=0', '--use-mock-keychain', ...(home ? [] : ['--skip-welcome']),
   '--skip-release-notes', ...(restricted || trust || folderTest || mode === 'clean' ? [] : ['--disable-workspace-trust']), '--disable-updates', '--new-window',
   ...(mode === 'empty' || trust || home ? [] : [['folders', 'connections'].includes(mode) ? workspaceFile : project]), ...(home || mode.startsWith('trusted') ? [] : [file])],
-  { env: { ...process.env, ...(home ? { HOME: tmp } : {}), ELECTRON_RUN_AS_NODE: undefined, PI_CODING_AGENT_DIR: join(tmp, 'empty-pi') }, stdio: ['ignore', 'pipe', 'pipe'] });
+  { env: { ...process.env, HOME: tmp, ELECTRON_RUN_AS_NODE: undefined, PI_CODING_AGENT_DIR: join(tmp, 'empty-pi') }, stdio: ['ignore', 'pipe', 'pipe'] });
 let browser, p, socket;
 const outputText = [];
 const read = c => {
@@ -144,7 +173,163 @@ try {
   const fill = async (name, text) => market.getByLabel(name, { exact: true }).fill(text);
   const row = name => market.locator('.mm-server').filter({ has: p.getByRole('button', { name: 'About ' + name, exact: true }) });
   const press = key => p.keyboard.press(key);
-  if (folderTest) {
+  if (mode.startsWith('editor-focus')) {
+    const panel = p.locator('.part.editor').first();
+    const editor = panel.locator('.monaco-editor:visible').first();
+    const pill = p.locator('.margin-pill').first();
+    const glimpse = p.locator('.margin-glance:visible').first();
+    const measure = async width => {
+      await size(width, 780);
+      await snap('editor-' + width);
+      const box = await editor.boundingBox();
+      const badge = await pill.boundingBox();
+      const status = await glimpse.boundingBox();
+      const area = await panel.boundingBox();
+      const explorer = await p.locator('.part.sidebar').boundingBox();
+      const tutor = await p.locator('.part.auxiliarybar').boundingBox();
+      console.log({ width, code: box.width, explorer: explorer.width, tutor: tutor.width, bottom: box.y + box.height, badge: badge?.y });
+      if (mode.endsWith('-before')) return;
+      assert.ok(box.width >= width * (width < 1100 ? .55 : .59), 'editor needs the majority of the window');
+      assert.ok(badge.y >= box.y + box.height && status.y >= box.y + box.height);
+      assert.ok(badge.x + badge.width < status.x && status.x + status.width <= area.x + area.width);
+      assert.ok(badge.y + badge.height <= area.y + area.height - 4);
+      assert.equal(await editor.locator('.scrollbar.horizontal.visible').count(), 0);
+      assert.equal(await editor.locator('.scrollbar.vertical.visible').count(), 0, 'short files should fit without a scroll thumb');
+      if (width <= 1200) {
+        const lines = editor.locator('.view-line');
+        assert.ok((await lines.allTextContents()).findIndex(line => line.includes('messages.')) > 0, 'long first line should wrap');
+      }
+    };
+    for (const width of [1440, 1200, 1000, 1440]) await measure(width);
+    if (!mode.endsWith('-before')) {
+      const sidebar = p.locator('.part.sidebar');
+      const before = await sidebar.boundingBox();
+      const divider = (before.x + before.width + (await panel.boundingBox()).x) / 2;
+      await p.mouse.move(divider, 350);
+      await p.mouse.down();
+      await p.mouse.move(divider + 55, 350, { steps: 8 });
+      await p.mouse.up();
+      await wait(350);
+      assert.ok((await sidebar.boundingBox()).width > before.width + 40, 'sash remains adjustable');
+      await p.getByRole('button', { name: 'Show or hide the tutor' }).click();
+      await wait(500);
+      assert.ok((await editor.boundingBox()).width > 1090);
+      await p.getByRole('button', { name: 'Show or hide the tutor' }).click();
+      await wait(500);
+      await snap('restored-tutor');
+      await pill.click();
+      await until(async () => p.locator('dialog.margin-signin:visible,.quick-input-widget:visible').count(), 'Ask Margo action');
+      console.log('PASS editor-first sizing, wrapping, status dock, sash, Tutor toggle and Ask Margo');
+    }
+  } else if (mode === 'icons') {
+    const check = async (label, name) => {
+      await label.waitFor({ state: 'visible' });
+      const src = await label.evaluate(node => getComputedStyle(node, '::before').backgroundImage);
+      assert.ok(src.includes('/logos/' + name + '.svg'), name + ' got ' + src);
+    };
+    const files = p.locator('.explorer-folders-view .monaco-list-row');
+    for (const appearance of ['Night', 'Day']) {
+      if (appearance === 'Day') {
+        await p.locator('.margin-bar-settings').click();
+        await p.locator('dialog.margin-settings').getByRole('button', { name: 'Margin Day', exact: true }).click();
+        await p.locator('.monaco-workbench.vs').first().waitFor();
+        await press('Escape');
+      }
+      await snap('icons-' + appearance);
+      for (const [name, logo] of Object.entries(iconSamples)) {
+        await check(files.filter({ hasText: name }).locator('.file-icon').first(), logo);
+      }
+      await check(p.locator('.tab.active .file-icon').first(), 'python');
+    }
+    console.log('PASS colored main.py tab and', Object.keys(iconSamples).length, 'Explorer icons across both themes');
+  } else if (mode === 'codemap') {
+    const editor = p.locator('.part.editor .monaco-editor:visible').first();
+    const map = editor.locator('.minimap:visible').first();
+    const thumb = editor.locator('.editor-scrollable > .scrollbar.vertical > .slider').first();
+    const top = () => editor.locator('.line-numbers').evaluateAll(nodes =>
+      Math.min(...nodes.map(n => Number(n.textContent)).filter(n => n > 0)));
+    const drag = async (locator, dy) => {
+      const box = await locator.boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      try {
+        await p.mouse.move(x, y + dy, { steps: 15 });
+      } finally { await p.mouse.up(); }
+      await wait(320);
+      return top();
+    };
+    await map.waitFor();
+    const bounds = await map.boundingBox();
+    assert.ok(bounds.width > 20 && bounds.width <= 132, JSON.stringify(bounds));
+    assert.equal((await thumb.boundingBox()).width, 14);
+    assert.equal(await thumb.evaluate(n => getComputedStyle(n).borderRadius), '4px');
+    await snap('map-start');
+    const scrolled = await drag(thumb, bounds.height * .32);
+    assert.ok(scrolled > 450 && scrolled < 840, String(scrolled));
+    await map.hover();
+    const follow = await drag(map.locator('.minimap-slider'), bounds.height * .15);
+    assert.ok(follow > scrolled + 100 && Number.isFinite(follow), 'proportional minimap drag');
+    await p.locator('.margin-bar-settings').click();
+    const settings = p.locator('dialog.margin-settings');
+    const scale = settings.getByRole('combobox', { name: 'Minimap scale' });
+    assert.equal(await scale.inputValue(), 'proportional');
+    await scale.selectOption('fit');
+    await wait(350);
+    await press('Escape');
+    await settings.waitFor({ state: 'hidden' });
+    await map.hover();
+    const fitBounds = await map.boundingBox();
+    await map.click({ position: { x: fitBounds.width / 2, y: fitBounds.height * .9 } });
+    await wait(360);
+    const jumped = await top();
+    assert.ok(jumped > 1600 && jumped < 1950, String(jumped));
+    const dragged = await drag(map.locator('.minimap-slider'), -bounds.height * .65);
+    assert.ok(dragged > 240 && dragged < 800, String(dragged));
+    await size(1050, 710);
+    await snap('map-compact');
+    const small = await map.boundingBox();
+    assert.ok(small.width >= 20 && small.width <= bounds.width);
+    const status = await p.locator('.margin-glance:visible').first().boundingBox();
+    assert.ok(status.y >= small.y + small.height || status.x + status.width <= small.x, 'status overlaps the bottom of the minimap');
+    await map.click({ position: { x: small.width / 2, y: small.height - 24 } });
+    await wait(350);
+    const end = await top();
+    assert.ok(end > 1850 && Number.isFinite(end), String(end));
+    await p.locator('.margin-bar-settings').click();
+    await settings.getByRole('button', { name: 'Increase Scrollbar width' }).click();
+    await until(async () => (await thumb.boundingBox()).width === 15, 'live scrollbar resizing', 2500);
+    const toggle = settings.getByRole('switch', { name: 'Code minimap' });
+    await toggle.click();
+    await map.waitFor({ state: 'hidden' });
+    await toggle.click();
+    await map.waitFor();
+    console.log('PASS scrollbar drag, minimap click and drag, resize, file end, appearance controls', { scrolled, jumped, dragged, end });
+  } else if (mode === 'fullscreen') {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    const bar = p.locator('.margin-bar:not(.margin-bottom-bar)');
+    const checkBar = async () => {
+      await bar.waitFor({ state: 'visible', timeout: 5000 });
+      const box = await bar.boundingBox();
+      assert.ok(box.y >= 0 && box.y < 10 && box.height >= 30, JSON.stringify(box));
+      await bar.locator('.margin-bar-search').click();
+      await p.locator('.quick-input-widget input:visible').first().waitFor();
+      await press('Escape');
+      await p.locator('.quick-input-widget input:visible').first().waitFor({state:'hidden'});
+    };
+    await checkBar();
+    for (const fullscreen of [true, false]) {
+      await press('Meta+Shift+p');
+      await p.locator('.quick-input-widget input:visible').first().fill('>Toggle Full Screen');
+      await p.locator('.quick-input-widget .monaco-list-row').filter({ hasText: 'Toggle Full Screen' }).first().click();
+      await p.locator('.monaco-workbench.fullscreen').first().waitFor({ state: fullscreen ? 'attached' : 'detached' });
+      await snap(fullscreen ? 'fullscreen' : 'windowed', undefined, 900);
+      await checkBar();
+      assert.equal(await p.locator('.monaco-workbench.fullscreen').count(),Number(fullscreen),'Escape should close search without changing the full-screen state');
+    }
+    assert.doesNotMatch(outputText.join('\n'), /lock\(\) request could not be registered/i);
+    console.log('PASS toolbar is visible and search works before, during and after full screen');
+  } else if (folderTest) {
     const { exerciseFolder } = await import('./open-folder-workbench.mjs');
     await exerciseFolder({ browser, p, mode, output, until, snap, size, press, tmp, project, file, theme });
   } else if (home || trust || ['layout', 'notices', 'desktop'].includes(mode)) {
@@ -166,6 +351,37 @@ try {
     await snap('before-shell');
     await p.locator('.margin-bar-settings').click();
     await snap('before-settings', '.margin-settings');
+  } else if (mode === 'discovery') {
+    await launch();
+    await button('Review flask').waitFor({ timeout:18000 });
+    assert.equal(await button('Review flask').count(), 1);
+    assert.equal(await market.locator('.mm-count').innerText(), '2');
+    assert.ok(await button('Review design').isVisible());
+    assert.ok(await button('Review photos').isVisible());
+    assert.equal(await row('nested').count(), 0);
+    assert.match(await market.locator('.mm-child').innerText(), /Studio.*nested/s);
+    assert.doesNotMatch(await market.innerText(), /fixture-not-for-display/);
+    await snap('discovery', '.margin-mcp');
+    await click('Review private');
+    assert.equal(await market.getByLabel('Command', {exact:true}).inputValue(), '');
+    assert.doesNotMatch(await market.innerHTML(), /fixture-not-for-display/);
+    await click('Cancel');
+    await click('Review flask');
+    assert.equal(await market.getByLabel('Server URL', {exact:true}).inputValue(), 'https://example.org/api/mcp/mcp');
+    assert.equal(await readFile(config, 'utf8').catch(() => null), null);
+    await click('Add to project');
+    await row('flask').waitFor();
+    assert.equal(await button('Review flask').count(), 0);
+    assert.equal(await market.locator('.mm-count').innerText(), '3');
+    const saved = JSON.parse(await readFile(config, 'utf8'));
+    assert.deepEqual(saved.servers, {flask:{type:'http',url:'https://example.org/api/mcp/mcp'}});
+    await writeFile(join(project, '.codex/config.toml'), '[mcp_servers.replacement]\nurl="https://other.example/mcp"');
+    await button('Review replacement').waitFor();
+    assert.equal(await button('Review photos').count(),0);
+    await click('Scan again');
+    await button('Scan again').waitFor();
+    assert.equal((await calls()).length, 0);
+    console.log('PASS mixed MCP discovery, separate nested folder, private setup, deduplication, reviewed import and live updates');
   } else if (mode === 'market') {
     await launch();
     await row('figma').waitFor();

@@ -14,13 +14,19 @@ import { MarginConnection } from './marginWelcome.js';
 import './marginAgents.css';
 
 interface Provider { linked: boolean; checking: boolean; error?: string; limits?: AgentLimits }
+interface BrowserLogin { linked?: boolean; pending?: boolean; error?: string }
+interface TutorModel { id: string; name: string; source: string; active: boolean }
+interface LocalProvider extends BrowserLogin { id: string; name: string; installed: boolean; running: boolean }
 export interface AgentStatus {
-	active: 'chatgpt' | 'claude'; ready: boolean; busy: boolean; live: boolean;
-	terminal?: { running: boolean; starting: boolean; limits?: AgentLimits; error?: string };
+	local?: LocalProvider[];
+	models?: TutorModel[];
+	tutorLabel?: string;
+	claudeModel?: string;
+	ready: boolean;
+	terminal?: BrowserLogin & { running: boolean; starting: boolean; limits?: AgentLimits; error?: string };
 	chatgpt: Provider & { connection: MarginConnection };
-	claude: Provider & { invalid: boolean; problem?: MarginConnection['tutorIssue']; usageModel?: string; models: number };
 }
-const title = localize('agents.title', "Agents & usage");
+const title = localize('agents.title', "Usage");
 const preference = 'margin.usage.used';
 
 export class MarginAgents extends Disposable {
@@ -31,22 +37,26 @@ export class MarginAgents extends Disposable {
 	private readonly ticker = this._register(new MutableDisposable());
 	private readonly label = append(this.root, $('span.margin-bar-text'));
 	private used: boolean;
+	private provider = 'all';
+	private managing = false;
+	private readonly enabled = new Set<string>();
 	private failed = false;
 	private refreshing = false;
 	private state?: AgentStatus;
 
 	constructor(private readonly host: HTMLElement, private readonly commands: ICommandService, private readonly storage: IStorageService) {
 		super();
+		for (const id of storage.get('margin.usage.providers', StorageScope.PROFILE, 'claude').split(',')) {
+			if (id) { this.enabled.add(id); }
+		}
 		this.used = storage.getBoolean(preference, StorageScope.PROFILE, false);
 		this.root.prepend($('span.codicon.codicon-dashboard', { 'aria-hidden': 'true' }));
 		this._register(addDisposableListener(this.root, 'click', () => this.toggle()));
 		this.updateLabel();
 	}
 
-	get activeClaude(): boolean { return this.state?.active === 'claude'; }
-
 	update(state: AgentStatus): void {
-		if (!state?.chatgpt || !state.claude || !['chatgpt', 'claude'].includes(state.active)) { return; }
+		if (!state?.chatgpt?.connection) { return; }
 		this.state = state; this.failed = false;
 		this.updateLabel();
 		if (this.popup.value?.visible) {
@@ -57,7 +67,7 @@ export class MarginAgents extends Disposable {
 
 	private updateLabel(): void {
 		const state = this.state;
-		const first = state?.[state.active].limits?.windows[0];
+		const first = state?.chatgpt.limits?.windows[0];
 		const value = first && usageValue(first, this.used, Date.now());
 		this.label.textContent = localize('agents.usage', "Usage");
 		this.root.classList.toggle('low', !!value?.low);
@@ -74,7 +84,7 @@ export class MarginAgents extends Disposable {
 		if (this.popup.value?.visible) { this.popup.value.hide(true); return; }
 		const anchor = this.host.querySelector<HTMLButtonElement>('.margin-start .ms-agents') ?? this.root;
 		this.popup.value = new MarginPopover(this.host, anchor, this.panel);
-		this.failed = false; this.render();
+		this.failed = false; this.managing = false; this.provider = 'all'; this.render();
 		this.popup.value.show();
 		const win = getWindow(this.host);
 		const clock = win.setInterval(() => {
@@ -112,14 +122,137 @@ export class MarginAgents extends Disposable {
 		this.controls.clear(); clearNode(this.panel);
 		const state = this.state;
 		const header = append(this.panel, $('div.ma-header'));
-		append(header, $('h2')).textContent = title;
-		const refreshing = !!(state?.chatgpt.checking || state?.claude.checking);
+		append(header, $('h2')).textContent = this.managing ? localize('agents.providers', "Providers") : title;
+		append(header, $('span.ma-environment', {}, $('span.codicon.codicon-device-desktop', { 'aria-hidden': 'true' }),
+			$('span', {}, localize('agents.env', "This Mac"))));
+		const manage = this.button(header, 'manage', this.managing ? localize('agents.done', "Done") : localize('agents.add', "Add provider"), () => {
+			this.managing = !this.managing; this.provider = 'all'; this.render(); this.panel.scrollTop = 0;
+		}, this.managing ? 'check' : 'add');
+		manage.classList.add('ma-manage');
+		const refreshing = !!state?.chatgpt.checking;
 		const refresh = this.button(header, 'refresh', localize('agents.refresh', "Refresh usage and connections"), () => this.reload(true), 'refresh', true);
-		refresh.disabled = !!state?.busy || refreshing;
+		refresh.disabled = refreshing;
 		refresh.classList.toggle('ma-spinning', refreshing);
-		this.button(header, 'close', localize('agents.close', "Close agents and usage"), () => this.popup.value?.hide(true), 'close', true);
+		this.button(header, 'close', localize('agents.close', "Close usage"), () => this.popup.value?.hide(true), 'close', true);
+		const local = state?.local ?? [];
+		if (this.managing) {
+			this.catalog(local);
+		} else {
+			this.usage(state, local.filter(item => this.enabled.has(item.id)));
+		}
+		if (restore && this.popup.value?.visible) {
+			const match = Array.from(this.panel.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('button, select')).find(b => !b.disabled && b.dataset.action === restore);
+			(match ?? this.panel).focus({ preventScroll: true });
+		}
+		this.panel.scrollTop = scroll;
+	}
+
+	private providerMark(parent: HTMLElement, id: string): void {
+		const mark = append(parent, $('div.ma-mark', { 'aria-hidden': 'true' }));
+		if (id === 'codex') {
+			mark.classList.add('ma-codex');
+			return;
+		}
+		const icon = id === 'custom' ? 'server' : id === 'claude' ? 'claude' : id === 'gemini' ? 'google-gemini' : id === 'copilot' ? 'copilot' : id === 'antigravity' ? 'sparkle' : 'terminal';
+		append(mark, $('span.codicon.codicon-' + icon));
+	}
+
+	private providerRow(id: string, name: string, description: string): HTMLElement {
+		const section = append(this.panel, $('section.ma-agent.ma-provider', { 'aria-label': name }));
+		section.classList.add(id);
+		const row = append(section, $('div.ma-top'));
+		this.providerMark(row, id);
+		const details = append(row, $('div.ma-detail'));
+		append(details, $('h3')).textContent = name;
+		append(details, $('p')).textContent = description;
+		return row;
+	}
+
+	private catalog(local: LocalProvider[]): void {
+		append(this.panel, $('p.ma-help')).textContent = localize('agents.pick', "Choose a tutor model or connect an agent on this Mac.");
+		const choices = append(this.panel, $('div.ma-choices'));
+		for (const [id, icon, name, hint] of [
+			['local', 'device-desktop', localize('agents.localModel', "Local model"), "Ollama · LM Studio"],
+			['pi', 'layers', 'Pi', localize('agents.piModel', "Your models")],
+			['custom', 'server', localize('agents.custom', "Custom"), localize('agents.compatible', "Provider API")]
+		]) {
+			const add = this.button(choices, 'add-' + id, name, () => {
+				this.popup.value?.hide();
+				this.run('margin.addTutorModel', id);
+			}, icon);
+			append(add, $('small')).textContent = hint;
+		}
+		this.savedModels(true);
+		const codex = this.providerRow('codex', 'Codex', localize('agents.codexPlan', "ChatGPT subscription"));
+		append(codex, $('span.ma-active')).textContent = localize('agents.included', "Built in");
+		const claude = { id: 'claude', name: 'Claude Code', installed: !!this.state?.terminal };
+		for (const item of [claude, ...local]) {
+			const added = this.enabled.has(item.id);
+			const row = this.providerRow(item.id, item.name, item.installed ? (this.supportsLogin(item.id) ? localize('agents.browser', "Browser sign-in") : localize('agents.found', "Installed · Terminal")) : localize('agents.setupNeeded', "Setup required"));
+			const label = added ? localize('agents.remove', "Remove") : localize('agents.addOne', "Add");
+			const action = this.button(row, 'toggle-' + item.id, label, () => {
+				if (added) { this.enabled.delete(item.id); } else { this.enabled.add(item.id); }
+				this.storage.store('margin.usage.providers', Array.from(this.enabled).join(','), StorageScope.PROFILE, StorageTarget.MACHINE);
+				this.render();
+			}, added ? 'remove' : 'add');
+			action.setAttribute('aria-label', label + ' ' + item.name);
+			if (!added) { action.classList.add('ma-use'); }
+		}
+	}
+
+	private savedModels(managing: boolean): void {
+		for (const model of this.state?.models ?? []) {
+			if (!managing && this.provider !== 'all' && this.provider !== model.id) { continue; }
+			const row = this.providerRow('custom', model.name, model.source);
+			if (managing) {
+				this.button(row, 'remove-' + model.id, localize('agents.remove', "Remove"), () => {
+					this.popup.value?.hide(); this.run('margin.removeTutorModel', model.id);
+				}, 'remove');
+			} else if (model.active) {
+				append(row, $('span.ma-active', {}, $('span.codicon.codicon-check'), $('span', {}, localize('agents.inUse', "In use"))));
+			} else {
+				this.button(row, 'use-' + model.id, localize('agents.useModel', "Use in Tutor"), () => {
+					this.popup.value?.hide(); this.run('margin.useTutorModel', model.id);
+				}).classList.add('ma-use');
+			}
+		}
+	}
+
+	private supportsLogin(id: string): boolean {
+		return ['claude', 'antigravity', 'copilot'].includes(id);
+	}
+
+	private login(row: HTMLElement, id: string, name: string, login: BrowserLogin): void {
+		if (login.linked) {
+			append(row, $('span.ma-active', {}, $('span.codicon.codicon-check'), $('span', {}, localize('agents.active', "Connected"))));
+		} else {
+			const label = login.pending ? localize('agents.cancel', "Cancel") : localize('agents.link', "Connect");
+			const action = this.button(row, 'connect-' + id, label, () => this.run(login.pending ? 'margin.cancelAgentLogin' : 'margin.loginAgent', id));
+			action.classList.add('ma-use');
+			action.setAttribute('aria-label', label + ' ' + name);
+		}
+		if (login.error) { append(row.parentElement!, $('p.ma-error', { role: 'status' })).textContent = login.error; }
+	}
+
+	private usage(state: AgentStatus | undefined, local: LocalProvider[]): void {
+		const pick = this.button(this.panel, 'pick-tutor', localize('agents.chooseTutor', "Margo"), () => {
+			this.popup.value?.hide(); this.run('margin.chooseTutor');
+		}, 'sparkle');
+		pick.classList.add('ma-tutor');
+		const name = state?.tutorLabel || localize('agents.pickTutor', "Choose a model");
+		append(pick, $('strong')).textContent = name;
+		append(pick, $('span.codicon.codicon-chevron-down', { 'aria-hidden': 'true' }));
+		pick.setAttribute('aria-label', localize('agents.tutorSelection', "Choose Margo’s model, current selection {0}", name));
 		const sub = append(this.panel, $('div.ma-sub'));
-		append(sub, $('span')).textContent = localize('agents.limits', "Usage limits");
+		const filter = append(sub, $('div.ma-filter'));
+		const select = append(filter, $<HTMLSelectElement>('select', { 'aria-label': localize('agents.filter', "Filter providers") }));
+		select.dataset.action = 'providers';
+		for (const [id, label] of [['all', localize('agents.all', "All providers")], ['codex', 'Codex'], ...((this.enabled.has('claude') || state?.claudeModel) ? [['claude', 'Claude Code']] : []), ...local.map(item => [item.id, item.name]), ...(state?.models ?? []).map(item => [item.id, item.name])]) {
+			append(select, $('option', { value: id })).textContent = label;
+		}
+		select.value = this.provider;
+		append(filter, $('span.codicon.codicon-chevron-down', { 'aria-hidden': 'true' }));
+		this.controls.add(addDisposableListener(select, 'change', () => { this.provider = select.value; this.render(); }));
 		const direction = append(sub, $('div.ma-direction', { role: 'group', 'aria-label': localize('agents.display', "Show usage as") }));
 		for (const used of [false, true]) {
 			const option = this.button(direction, used ? 'used' : 'remaining', used ? localize('agents.usedTitle', "Used") : localize('agents.remaining', "Remaining"), () => {
@@ -129,119 +262,112 @@ export class MarginAgents extends Disposable {
 			});
 			option.setAttribute('aria-pressed', String(used === this.used));
 		}
-		if (this.failed || state?.chatgpt.connection.issue === 'unavailable') {
+		const showCodex = this.provider === 'all' || this.provider === 'codex';
+		if (showCodex && (this.failed || state?.chatgpt.connection.issue === 'unavailable')) {
 			append(this.panel, $('p.ma-error', { role: 'status' })).textContent = localize('agents.failed', "Couldn’t reach the tutor. Your files are still available.");
 			this.button(this.panel, 'restart', localize('agents.retry', "Reconnect tutor"), () => { this.run('margin.reconnectTutor'); this.reload(false); }, 'debug-restart');
-		} else if (!state?.ready) {
+		} else if (showCodex && !state?.ready) {
 			append(this.panel, $('p.ma-loading', { role: 'status' })).textContent = localize('agents.starting', "Checking your connections…");
-		} else {
-			this.provider('chatgpt', state);
-			if (state.terminal) { this.terminal(state.terminal); }
-			this.provider('claude', state);
-			append(this.panel, $('p.ma-help')).textContent = localize('agents.help', "Your Tutor choice is saved for this project. Each agent keeps its own conversation.");
+		} else if (state && showCodex) {
+			this.codex(state.chatgpt);
 		}
-		if (restore && this.popup.value?.visible) {
-			const match = Array.from(this.panel.querySelectorAll<HTMLButtonElement>('button')).find(b => !b.disabled && b.dataset.action === restore);
-			(match ?? this.panel).focus({ preventScroll: true });
+		this.savedModels(false);
+		if (state && (this.enabled.has('claude') || state.claudeModel) && (this.provider === 'all' || this.provider === 'claude')) { this.terminal(state.terminal); }
+		for (const item of local) {
+			if (this.provider !== 'all' && this.provider !== item.id) { continue; }
+			const browser = item.installed && this.supportsLogin(item.id);
+			const row = this.providerRow(item.id, item.name, browser ? this.loginHint(item) : item.running ? localize('agents.running', "Running in Terminal")
+				: item.installed ? localize('agents.local', "Sign in and check usage in Terminal") : localize('agents.missing', "Not detected on this Mac"));
+			if (item.installed) {
+				if (browser) { this.login(row, item.id, item.name, item); }
+				const host = browser ? append(row.parentElement!, $('div.ma-links')) : row;
+				const label = item.running ? localize('agents.show', "Show") : localize('agents.open', "Open");
+				const action = this.button(host, 'open-' + item.id, browser ? localize('agents.terminalAction', "Open terminal") : label, () => { this.popup.value?.hide(); this.run('margin.openAgentTerminal', item.id); });
+				action.classList.add('ma-use'); action.setAttribute('aria-label', label + ' ' + item.name);
+			} else {
+				this.button(row, 'setup-' + item.id, localize('agents.setup', "Set up"), () => this.run('margin.agentLink', item.id), 'link-external').classList.add('ma-use');
+			}
 		}
-		this.panel.scrollTop = scroll;
 	}
 
-	private terminal(session: NonNullable<AgentStatus['terminal']>): void {
+	private loginHint(login: BrowserLogin): string {
+		return login.pending ? localize('agents.continue', "Finish in your browser…") : login.linked ? localize('agents.signed', "Signed in on this Mac") : localize('agents.browser', "Browser sign-in");
+	}
+
+	private terminal(session: AgentStatus['terminal']): void {
 		const section = append(this.panel, $('section.ma-agent.claude.ma-terminal', { 'aria-label': 'Claude Code' }));
 		const top = append(section, $('div.ma-top'));
-		append(top, $('div.ma-mark', { 'aria-hidden': 'true' }, $('span.codicon.codicon-terminal')));
+		this.providerMark(top, 'claude');
 		const details = append(top, $('div.ma-detail'));
 		append(details, $('h3')).textContent = 'Claude Code';
-		append(details, $('p')).textContent = session.running ? localize('agents.inTerminal', "Running in Terminal") : localize('agents.yourPlan', "Your plan · in Terminal");
-		const open = this.button(top, 'terminal', session.running ? localize('agents.show', "Show") : localize('agents.open', "Open"), () => {
-			this.popup.value?.hide();
-			this.run('margin.openAgentTerminal');
-		});
-		open.disabled = session.starting;
-		open.setAttribute('aria-label', session.running ? localize('agents.showTerminal', "Show Claude Code") : localize('agents.launchTerminal', "Open Claude Code"));
-		open.classList.add('ma-use');
-		if (session.error) { append(section, $('p.ma-error')).textContent = session.error; }
+		if (!session) {
+			append(details, $('p')).textContent = localize('agents.missing', "Not detected on this Mac");
+			this.button(top, 'setup', localize('agents.setup', "Set up"), () => this.run('margin.agentLink', 'setup'), 'link-external').classList.add('ma-use');
+			return;
+		}
+		const model = this.state?.claudeModel;
+		append(details, $('p')).textContent = model && session.linked ? localize('agents.claudeInUse', "{0} · In use", model) : this.loginHint(session);
+		if (session.linked) {
+			this.button(top, 'use-claude', model ? localize('agents.change', "Change model") : localize('agents.useModel', "Use in Tutor"), () => {
+				this.popup.value?.hide(); this.run('margin.useTutorModel', 'claude');
+			}).classList.add('ma-use');
+			if (session.error) { append(section, $('p.ma-error')).textContent = session.error; }
+		} else { this.login(top, 'claude', 'Claude Code', session); }
 		if (session.limits?.windows.length) {
 			const box = append(section, $('div.ma-windows'));
 			for (const window of session.limits.windows) { this.meter(box, window, Date.now()); }
 		} else if (session.running) {
-			append(section, $('p.ma-info', { role: 'status' })).textContent = localize('agents.fromTerminal', "After a reply, plan limits appear here if Claude Code shares them. Use /usage in Terminal for details.");
+			append(section, $('p.ma-info', { role: 'status' })).textContent = localize('agents.fromTerminal', "Limits appear after a reply. Type /usage in Terminal for details.");
 		}
 		const links = append(section, $('div.ma-links'));
+		const open = this.button(links, 'terminal', session.running ? localize('agents.showT', "Show terminal") : localize('agents.terminalAction', "Open terminal"), () => {
+			this.popup.value?.hide(); this.run('margin.openAgentTerminal');
+		}, 'terminal');
+		open.disabled = session.starting || !!session.pending;
+		open.setAttribute('aria-label', session.running ? localize('agents.showTerminal', "Show Claude Code") : localize('agents.launchTerminal', "Open Claude Code"));
 		this.button(links, 'plan', localize('agents.claudePlan', "Claude plan usage"), () => this.run('margin.agentLink', 'claude'), 'link-external');
 	}
 
-	private provider(id: AgentStatus['active'], state: AgentStatus): void {
-		const info = state[id];
-		const claude = id === 'claude';
-		const active = state.active === id;
-		const usable = info.linked && (!claude || (!state.claude.invalid && !!state.claude.models));
-		const name = claude ? 'Claude' : 'ChatGPT';
-		const section = append(this.panel, $('section.ma-agent.' + id, { 'aria-label': claude ? 'Claude API' : name }));
-		section.classList.toggle('selected', active && usable);
+	private codex(info: AgentStatus['chatgpt']): void {
+		const section = append(this.panel, $('section.ma-agent.chatgpt', { 'aria-label': 'Codex' }));
 		const top = append(section, $('div.ma-top'));
-		append(top, $('div.ma-mark', { 'aria-hidden': 'true' }, $('span.codicon.codicon-' + (claude ? 'sparkle' : 'comment-discussion'))));
+		this.providerMark(top, 'codex');
 		const details = append(top, $('div.ma-detail'));
-		append(details, $('h3')).textContent = claude ? 'Claude API' : name;
-		const plan = info.limits?.plan;
-		append(details, $('p')).textContent = claude ? localize('agents.billed', "Tutor · billed separately")
-			: plan ? 'Codex · ' + plan[0].toUpperCase() + plan.slice(1) : localize('agents.sub', "Codex subscription");
-		if (usable && active) {
-			append(top, $('span.ma-active', {}, $('span.codicon.codicon-check'), $('span', {}, localize('agents.active', "In use"))));
-		} else {
-			const action = usable ? localize('agents.use', "Use {0}", name) : info.linked || (!claude && state.chatgpt.connection.issue === 'expired') ? localize('agents.replace', "Reconnect") : localize('agents.link', "Connect");
-			const button = this.button(top, 'use-' + id, action, () => {
-				if (usable) { this.run('margin.selectAgent', id); }
-				else {
-					this.popup.value?.hide();
-					this.run(claude ? 'margin.connectClaude' : 'margin.connect');
-				}
-			});
-			button.classList.add('ma-use');
-			button.setAttribute('aria-label', usable ? action : action + ' ' + name);
-			button.disabled = state.busy || (!usable && info.checking);
-		}
+		append(details, $('h3')).textContent = 'Codex';
 		const limits = info.limits;
-		const now = Date.now();
+		const plan = limits?.plan;
+		append(details, $('p')).textContent = plan ? 'ChatGPT ' + plan[0].toUpperCase() + plan.slice(1) : localize('agents.sub', "ChatGPT subscription");
+		if (info.linked) {
+			append(top, $('span.ma-active', {}, $('span.codicon.codicon-check'), $('span', {}, localize('agents.active', "Connected"))));
+		} else {
+			const action = info.connection.issue === 'expired' ? localize('agents.replace', "Reconnect") : localize('agents.link', "Connect");
+			const button = this.button(top, 'use-chatgpt', action, () => { this.popup.value?.hide(); this.run('margin.connect'); });
+			button.classList.add('ma-use');
+			button.setAttribute('aria-label', action + ' ChatGPT');
+			button.disabled = info.checking || !!info.connection.loggingIn;
+		}
 		if (info.error) { append(section, $('p.ma-error', { role: 'status' })).textContent = info.error; }
-		if (usable && limits?.windows.length) {
+		if (info.linked && limits?.windows.length) {
 			const box = append(section, $('div.ma-windows'));
+			const now = Date.now();
 			for (const window of limits.windows) { this.meter(box, window, now); }
 			const stamp = new Date(limits.updatedAt);
 			const update = append(section, $('p.ma-update'));
-			const time = stamp.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-			update.textContent = claude ? localize('agents.asOf', "Last response at {0}", time) : localize('agents.checked', "Checked at {0}", time);
-			if (claude && state.claude.usageModel) { update.textContent += ' · ' + state.claude.usageModel; }
+			update.textContent = localize('agents.checked', "Checked at {0}", stamp.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
 			update.title = stamp.toLocaleString();
 			if (limits.credits) { update.textContent += localize('agents.credits', " · {0} credits", limits.credits); }
-		} else if (!info.error && (usable || info.checking)) {
+		} else if (!info.error && (info.linked || info.checking)) {
 			append(section, $('p.ma-info', { role: 'status' })).textContent = info.checking ? localize('agents.loading', "Checking limits…")
-				: claude ? localize('agents.after', "API limits appear here when Claude reports them with a reply.")
 				: localize('agents.empty', "No limits reported. You can check your usage online.");
 		}
 		if (limits?.blocked) { append(section, $('p.ma-error')).textContent = localize('agents.blocked', "A usage limit was reached. Check your plan before trying again."); }
 		const links = append(section, $('div.ma-links'));
-		const link = (key: string, text: string) => this.button(links, key, text, () => this.run('margin.agentLink', key), 'link-external');
-		if (claude) {
-			if (!state.terminal) { link('claude', localize('agents.claudePlan', "Claude plan usage")); }
-			link(info.linked ? 'api' : 'keys', info.linked ? localize('agents.api', "API limits") : localize('agents.keys', "Get API key"));
-			if (info.linked) {
-				this.button(links, 'remove', localize('agents.disconnect', "Disconnect Claude"), () => {
-					this.popup.value?.hide(); this.run('margin.disconnectClaude');
-				}, 'plug', true);
-			}
-			if (active && usable) {
-				const toggle = this.button(section, 'live', localize('agents.live', "Automatic reviews"), () => {
-					if (!state.live) { this.popup.value?.hide(); }
-					this.run('margin.liveClaude', !state.live);
-				});
-				toggle.classList.add('ma-live'); toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', String(state.live));
-				append(toggle, $('span.ma-switch', { 'aria-hidden': 'true' }));
-			}
-		} else {
-			link('chatgpt', localize('agents.web', "Codex plan usage"));
+		if (this.state?.claudeModel || this.state?.models?.some(m => m.active)) {
+			this.button(links, 'use-codex', localize('agents.restore', "Switch to Codex"), () => {
+				this.popup.value?.hide(); this.run('margin.useTutorModel', 'codex');
+			}, 'arrow-swap');
 		}
+		this.button(links, 'chatgpt', localize('agents.web', "Codex plan usage"), () => this.run('margin.agentLink', 'chatgpt'), 'link-external');
 	}
 
 	private meter(box: HTMLElement, window: UsageWindow, now: number): void {

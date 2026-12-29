@@ -95,7 +95,7 @@ export class MarginHint extends Disposable {
 	) {
 		super(); this.guide = guide; this.line = guide.line;
 		this.root.setAttribute('role', 'complementary');
-		this.root.setAttribute('aria-label', localize('margin.companion', "Margin Tutor"));
+		this.root.setAttribute('aria-label', localize('margin.companion', "Margo, your coding tutor"));
 		this.mark.setAttribute('aria-hidden', 'true');
 		this.mark.append($('span.margin-hint-spark', undefined, '✦'));
 		const doc = this.root.ownerDocument;
@@ -261,7 +261,7 @@ export class MarginHint extends Disposable {
 		this.skip.hidden = !isGuide;
 		this.checking.hidden = !this.pending || this.folded;
 		this.identity.textContent = guide.success ? localize('margin.progress', "Nice work") : isGuide && guide.stepCount
-			? localize('margin.step', "Step {0} of {1}", (guide.stepIndex || 0) + 1, guide.stepCount) : localize('margin.name', "Margin");
+			? localize('margin.step', "Step {0} of {1}", (guide.stepIndex || 0) + 1, guide.stepCount) : localize('margin.name', "Margo");
 		this.dots.replaceChildren();
 		if (isGuide && guide.stepCount && guide.stepCount > 1 && guide.stepCount <= 8) {
 			for (let i = 0; i < guide.stepCount; i++) {

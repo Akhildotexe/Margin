@@ -12,7 +12,7 @@ import { IAccessibilityService } from '../../../../platform/accessibility/common
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 
 /** What the tutor reports about its AI sign-in. */
-export interface MarginConnection { ready?: boolean; subscription?: boolean; loggingIn?: boolean; prompt?: string; message?: string; canReopen?: boolean; issue?: 'expired' | 'failed' | 'unavailable'; tutorIssue?: 'network' | 'plan' | 'model' | 'other' }
+export interface MarginConnection { tutorLabel?: string; ready?: boolean; subscription?: boolean; loggingIn?: boolean; prompt?: string; message?: string; canReopen?: boolean; issue?: 'expired' | 'failed' | 'unavailable'; tutorIssue?: 'network' | 'plan' | 'model' | 'other' }
 
 const settle = 'cubic-bezier(.22, .9, .32, 1)';
 const spring = 'cubic-bezier(.3, 1.4, .5, 1)';
@@ -123,8 +123,8 @@ export class MarginWelcome extends Disposable {
 	}
 
 	private hello(step: HTMLElement): void {
-		append(step, $('h2')).textContent = localize('margin.welcome.hello', "Hi, I'm Margin.");
-		append(step, $('p')).textContent = localize('margin.welcome.helloBody', "I sit beside your code and teach while you type. Setting up takes a minute.");
+		append(step, $('h2')).textContent = localize('margin.welcome.hello', "Hi, I’m Margo.");
+		append(step, $('p')).textContent = localize('margin.welcome.helloBody', "I’m your AI tutor in Margin. I can explain your code and guide you one step at a time.");
 		const field = append(step, $('label.margin-welcome-field'));
 		append(field, $('span')).textContent = localize('margin.welcome.nameLabel', "What should I call you?");
 		const input = append(field, $<HTMLInputElement>('input'));
@@ -138,12 +138,15 @@ export class MarginWelcome extends Disposable {
 
 	private connect(step: HTMLElement): void {
 		append(step, $('h2')).textContent = this.name ? localize('margin.welcome.meet', "Nice to meet you, {0}.", this.name) : localize('margin.welcome.meetPlain', "Nice to meet you.");
-		append(step, $('p')).textContent = localize('margin.welcome.connectBody', "Link the AI that writes my feedback. Local hints work without it.");
+		append(step, $('p')).textContent = localize('margin.welcome.connectBody', "Choose a provider for my replies. Local hints also work offline.");
 		const list = append(step, $('div.margin-welcome-providers'));
-		const chatgpt = this.provider(list, 'ChatGPT', 'G', localize('margin.welcome.chatgpt', "Use your ChatGPT plan"));
-		const claude = this.provider(list, 'Claude', 'C', localize('margin.welcome.claude', "Terminal or API key"));
+		const chatgpt = this.provider(list, 'ChatGPT', 'openai', localize('margin.welcome.chatgpt', "Use Codex with your plan"));
+		const claude = this.provider(list, 'Claude Code', 'claude', localize('margin.welcome.claude', "Sign in through your browser"));
 		claude.querySelector<HTMLElement>('.margin-welcome-provider-state')!.textContent = localize('margin.welcome.options', "Options");
-		this.controls.add(addDisposableListener(claude, EventType.CLICK, () => this.close(() => void this.run('margin.agents'))));
+		this.controls.add(addDisposableListener(claude, EventType.CLICK, () => this.close(() => void this.run('margin.useTutorModel', 'claude'))));
+		const other = this.provider(list, localize('margin.welcome.other', "Other models"), 'server', localize('margin.welcome.local', "Local, Pi or a provider API"));
+		this.controls.add(addDisposableListener(other, EventType.CLICK, () => this.close(() => void this.run('margin.chooseTutor'))));
+		other.querySelector<HTMLElement>('.margin-welcome-provider-state')!.textContent = localize('margin.welcome.choose', "Choose");
 		const state = chatgpt.querySelector<HTMLElement>('.margin-welcome-provider-state')!;
 		const status = append(step, $('p.margin-welcome-status'));
 		status.setAttribute('role', 'status');
@@ -171,7 +174,7 @@ export class MarginWelcome extends Disposable {
 	private ready(step: HTMLElement): void {
 		append(step, $('h2')).textContent = localize('margin.welcome.ready', "You're all set.");
 		append(step, $('p')).textContent = localize('margin.welcome.readyBody', "Start typing and I'll follow along. Press ⌥⌘J any time to ask how to do something.");
-		if (!this.connection.subscription) { append(step, $('p.margin-welcome-fine')).textContent = localize('margin.welcome.later', "You can connect an agent later in Agents & usage."); }
+		if (!this.connection.subscription) { append(step, $('p.margin-welcome-fine')).textContent = localize('margin.welcome.later', "You can connect later from Usage."); }
 		const row = append(step, $('div.margin-welcome-actions'));
 		this.button(row, localize('margin.welcome.back', "Back"), 'quiet', () => this.show(1, -1));
 		this.button(row, localize('margin.welcome.start', "Start Coding"), 'quiet', () => this.close());
@@ -189,7 +192,7 @@ export class MarginWelcome extends Disposable {
 	private provider(parent: HTMLElement, name: string, badge: string, detail: string): HTMLButtonElement {
 		const button = append(parent, $<HTMLButtonElement>('button.margin-welcome-provider'));
 		button.type = 'button';
-		append(button, $('span.margin-welcome-provider-badge')).textContent = badge;
+		append(button, $('span.margin-welcome-provider-badge', { 'aria-hidden': 'true' }, $('span.codicon.codicon-' + badge)));
 		const text = append(button, $('span.margin-welcome-provider-text'));
 		append(text, $('strong')).textContent = name;
 		append(text, $('small')).textContent = detail;

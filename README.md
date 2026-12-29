@@ -1,17 +1,41 @@
 # Margin
 
-A coding tutor and editor for Apple Silicon Macs. Start with a small exercise, try a change and get guidance alongside the code.
+Margin is a code editor with a tutor beside your code. Describe what you want to make, choose **Tutor** to learn one step at a time or **Build** to start with a runnable example, then edit and run it yourself.
 
-**Margin 3.4.0 · Agents** &nbsp; [Download for Mac](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-agents/Margin-3.4.0-Agents-arm64.dmg) · [Release notes](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-agents) · [All releases](https://github.com/Akhildotexe/Margin/releases)
+**[Download Margin 3.5.0 for Mac](https://github.com/Akhildotexe/Margin/releases/download/v3.5.0/Margin-3.5.0-arm64.dmg)** · [Release notes](https://github.com/Akhildotexe/Margin/releases/tag/v3.5.0) · [All releases](https://github.com/Akhildotexe/Margin/releases)
 
-Open a project from Home, switch tutor providers and check their usage limits. This build also adds recovery when a folder takes too long to open.
+![Margin showing a sample Python exercise and a Margo hint about the if statement](docs/margo.png)
 
-On macOS 14 or later, open a new window and try “I want to learn Python.” Choose **Tutor** for an exercise or **Build** for a starter project. Local examples work without sign-in. For connected features, select **Usage** and connect your own account. [Read the guide](source/margin/INSTALL.txt).
+## Install on Mac
+
+Margin runs on **Apple Silicon Macs with macOS 14 or later**. The disk image is signed ad hoc and has no Apple notarization. macOS may block it. See [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445) if you see a warning.
+
+1. Download the [disk image](https://github.com/Akhildotexe/Margin/releases/download/v3.5.0/Margin-3.5.0-arm64.dmg) and [checksum file](https://github.com/Akhildotexe/Margin/releases/download/v3.5.0/Margin-3.5.0-arm64.dmg.sha256) into the same folder.
+2. Open Terminal in that folder and run the command below. Continue only if it reports `OK`.
+3. Save your work and quit any open copy of Margin. Open the disk image, drag **Margin** to **Applications**, then eject the disk image.
+4. Open **Margin** from Applications. Try **More ideas** for another set of projects, or choose **Open folder** to use your own.
+
+~~~sh
+shasum -a 256 -c Margin-3.5.0-arm64.dmg.sha256
+~~~
+
+## New in 3.5.0
+
+- **Meet Margo.** Chats, guided lessons and hints use the same tutor name when you switch models. Recent replies and cleared chats survive a reload.
+- **Pick a model for each project.** Use Codex, Claude Code, Pi, a local model or a compatible hosted provider. Open **Model** in Tutor to switch. Check account limits in **Usage** when supported.
+- **Start with a working example.** Choose from 15 interactive starters, with new suggestions each time you open a project window.
+- **See more of your code.** Full-screen navigation stays visible. Rounded panes, color file icons, slimmer scrollbars and a code minimap make it easier to move around longer files.
+- **Find existing MCP servers.** Review servers configured in a trusted project, its subfolders or other supported tools before connecting.
+
+The starter projects and local typing hints work without an account. For AI replies, connect your own provider or local model. The selected model may receive your question, recent chat, code, diagnostics and attachments. Pause **Live help** to stop automatic reviews.
+
+[Getting started](source/margin/INSTALL.txt) · [Editor and tutor guide](source/README.md)
 
 ## Version history
 
-| Build | Original date | Download | Source |
+| Build | Date | Download | Source |
 | --- | --- | --- | --- |
+| [3.5.0 · Margo](https://github.com/Akhildotexe/Margin/releases/tag/v3.5.0) | 2026-12-29 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v3.5.0/Margin-3.5.0-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v3.5.0/Margin-3.5.0-arm64.dmg.sha256) | [Restore](https://github.com/Akhildotexe/Margin/tree/v3.5.0#restore-the-source) |
 | [3.4.0 · Agents](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-agents) | 2026-12-28 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-agents/Margin-3.4.0-Agents-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-agents/Margin-3.4.0-Agents-arm64.dmg.sha256) | [Restore](https://github.com/Akhildotexe/Margin/tree/v3.4.0-agents#restore-the-source) |
 | [3.4.0 · Home](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-home) | 2026-12-28 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-home/Margin-3.4.0-Home-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-home/Margin-3.4.0-Home-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v3.4.0-home/source) |
 | [3.4.0 · Sidebars](https://github.com/Akhildotexe/Margin/releases/tag/v3.4.0-sidebars) | 2026-12-28 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-sidebars/Margin-3.4.0-Sidebars-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v3.4.0-sidebars/Margin-3.4.0-Sidebars-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v3.4.0-sidebars/source) |
@@ -28,35 +52,22 @@ On macOS 14 or later, open a new window and try “I want to learn Python.” Ch
 | [2.0.0 · Native Swift editor](https://github.com/Akhildotexe/Margin/releases/tag/v2.0.0) | 2026-09-10 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v2.0.0/Margin-2.0.0-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v2.0.0/Margin-2.0.0-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v2.0.0/source) |
 | [1.0.0 · Electron prototype](https://github.com/Akhildotexe/Margin/releases/tag/v1.0.0) | 2026-09-10 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v1.0.0/Margin-1.0.0-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v1.0.0/Margin-1.0.0-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v1.0.0/source) |
 
-Each tag records a recovered build. Dates refer to the local build or snapshot. The commits document the archival work. Several builds report 3.4.0 internally, so each has a distinct tag. Workspace, Quick Settings and Settings are intermediate snapshots.
-
-## Verify a download
-
-Download the disk image and its matching checksum into the same folder. In Terminal, open that folder and run
-
-~~~sh
-shasum -a 256 -c Margin-3.4.0-Agents-arm64.dmg.sha256
-~~~
-
-Continue only if the file reports `OK`. Quit any running copy of Margin and back up your current app before replacing it. Open the disk image and drag Margin to Applications.
-
-**macOS compatibility** · Apple Silicon only. These archive copies use ad hoc signatures and lack Apple notarization. macOS may block them. Historical builds may share settings with your current copy. Use a separate macOS user account to try an older build in isolation.
-
-The [checksum list](SHA256SUMS) covers the archive through this tag. Disk images were repackaged to remove personal signing details and local development paths where present. Sample names were anonymized and bundled extension telemetry identifiers cleared where applicable. Checksums describe the public copies.
+The [checksum list](SHA256SUMS) covers all 16 releases. Versions through 3.4.0 are archived builds, including several snapshots with the same version number. Each has its own tag. Older builds may share settings with a newer installation.
 
 ## Restore the source
 
-This tag contains the Margin source and a script to restore the pinned Code-OSS base. The public source uses portable paths, a clearly labeled test fixture and local signing by default.
+The repository contains Margin’s changes and a script that fetches [Code-OSS 1.137.0](https://github.com/microsoft/vscode/tree/645f29cc3176500b4b5762ba887cf2a7f0ffdf2c), checks its exact commit and applies the files under [source](source). The script requires Git, rsync and a new destination folder.
 
-From a fresh checkout of this repository, use Git and rsync to restore the editor into a **new** directory. The script downloads [Code-OSS 1.137.0](https://github.com/microsoft/vscode/tree/645f29cc3176500b4b5762ba887cf2a7f0ffdf2c), verifies the commit, then applies the files under [source](source). It leaves an existing destination untouched.
+From a fresh checkout, use Node.js 24.18.0 and run
 
 ~~~sh
 ./restore-source.sh ../Margin-source
 cd ../Margin-source
+npm ci --prefix code-oss/extensions/margin-tutor --include=dev --ignore-scripts
 npm test
 ~~~
 
-Use Node.js 24.18.0 for the tests. For a full local build on Apple Silicon, install the Xcode command line tools with Swift 6, Python 3, ripgrep and the [Code-OSS build prerequisites](https://github.com/microsoft/vscode/wiki/How-to-Contribute). The build downloads dependencies and compiles the workbench. It needs several gigabytes of free disk space.
+To build the Mac app, install the Xcode command line tools with Swift 6, Python 3, ripgrep and the [Code-OSS build prerequisites](https://github.com/microsoft/vscode/wiki/How-to-Contribute). Allow several gigabytes of free disk space. The build downloads dependencies and signs locally by default.
 
 ~~~sh
 npm ci
@@ -64,8 +75,8 @@ npm run build
 npm start
 ~~~
 
-The source is intended for development. The archived application also went through a separate privacy and packaging pass. Earlier tags contain partial snapshots and may require additional files to build.
+See the [build and test guide](source/README.md#build) for additional checks. The public disk image also goes through a separate packaging pass to remove build metadata and extension telemetry identifiers. Some historical tags contain only partial source snapshots.
 
 ## Credits
 
-Margin is an independent application built on Microsoft Code-OSS. See the [upstream MIT license](source/code-oss/LICENSE.txt) and [third-party notices](source/margin/THIRD_PARTY_NOTICES.md).
+Margin is an independent application built on Microsoft Code-OSS. See the [upstream MIT license](source/code-oss/LICENSE.txt), [third-party notices](source/margin/THIRD_PARTY_NOTICES.md) and [file icon licenses](source/code-oss/extensions/theme-defaults/fileicons/margin/logos).

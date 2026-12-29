@@ -1,7 +1,42 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
+import { existsSync, writeFileSync } from 'node:fs';
 const args = process.argv.slice(2);
+if (args[0] === '--print') {
+  for (const flag of ['--safe-mode','--no-session-persistence','--disable-slash-commands','--strict-mcp-config']) assert.ok(args.includes(flag));
+  assert.match(args[args.indexOf('--system-prompt')+1], /^You are Margo,/);
+  assert.equal(args[args.indexOf('--tools')+1], '');
+  assert.equal(args[args.indexOf('--output-format')+1], 'json');
+  assert.ok(!args.join(' ').includes('Hello Claude'));
+  assert.ok(process.cwd().includes('/margin-tutor-'));
+  const model = args[args.indexOf('--model')+1];
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  const request = JSON.parse(input);
+  if (['weekly', 'session', 'rate'].includes(request.question)) {
+    console.log(JSON.stringify({type:'result', is_error:true, result:"You've hit your " + request.question + " limit · resets Dec 31 at 4pm (America/New_York) private-diagnostic"}));
+    process.exit(1);
+  }
+  if (request.question === 'fail') { console.error('private-diagnostic'); process.exit(1); }
+  if (request.question === 'wait') await new Promise(resolve => setTimeout(resolve, 30000));
+  const result = request.kind === 'chat' ? 'Claude answered with ' + model + '.' :
+    request.kind === 'complete' ? 'return answer;' : JSON.stringify({title:'Review',steps:[],reason:'Claude checked the loop.'});
+  console.log(JSON.stringify({type:'result',is_error:false,result}));
+  process.exit(0);
+}
+if (args[0] === 'auth') {
+  const marker = process.env.HOME + '/claude-connected';
+  if (args[1] === 'login') {
+    assert.deepEqual(args, ['auth','login','--claudeai']);
+    await new Promise(resolve => setTimeout(resolve, 650));
+    writeFileSync(marker, 'ok');
+  } else {
+    assert.deepEqual(args, ['auth','status','--json']);
+    console.log(JSON.stringify({ loggedIn: existsSync(marker), email: 'private-status' }));
+  }
+  process.exit(0);
+}
 assert.equal(args.length, 2, 'interactive session must not have a prompt');
 assert.equal(args[0], '--settings');
 const options = JSON.parse(args[1]);

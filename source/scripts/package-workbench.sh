@@ -11,7 +11,9 @@ if [[ -n "$LABEL" && "$LABEL" == *[^A-Za-z0-9_-]* ]]; then
   exit 1
 fi
 SUFFIX="${LABEL:+-$LABEL}"
-DMG="Margin-3.4.0${SUFFIX}-arm64.dmg"
+VERSION="$("$PROJECT_DIR/.toolchain/node-v24.18.0-darwin-arm64/bin/node" -p "require('./package.json').version")"
+[[ "$(plutil -extract CFBundleShortVersionString raw "$APP_DIR/Contents/Info.plist")" == "$VERSION" ]] || { echo 'Build the current version before packaging.' >&2; exit 1; }
+DMG="Margin-${VERSION}${SUFFIX}-arm64.dmg"
 STAGE="$PROJECT_DIR/artifacts/dmg-workbench${SUFFIX}"
 mkdir -p "$STAGE"
 rsync -ac --delete "$APP_DIR/" "$STAGE/Margin.app/"

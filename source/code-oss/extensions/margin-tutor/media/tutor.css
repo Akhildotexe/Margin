@@ -14,7 +14,9 @@ button.quiet { color: var(--vscode-descriptionForeground); padding: 3px 6px; bac
 button.quiet:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
 
 svg { width: 19px; height: 19px; flex: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; fill: none; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 10px 14px 6px; }
+body { --inset: 16px; }
+header, footer, #typing-note { flex: none; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 10px var(--inset) 6px; }
 .status-pill { display: inline-flex; gap: 7px; align-items: center; flex: none; padding: 4px 11px; font-size: 13px; font-weight: 500; color: var(--vscode-foreground); background: var(--soft); }
 .status-pill:hover { background: var(--vscode-toolbar-hoverBackground); }
 #model-label { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
@@ -23,7 +25,10 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 @keyframes margin-thinking { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 
 
-main { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 0 16px; }
+/* Keep the thumb inside the pane's clipped edge. Center content with both
+   overlay and space-consuming scrollbars, even as a lesson grows. */
+main { flex: 1; min-height: 0; margin-inline: 4px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable both-edges; overflow-wrap: anywhere; }
+#workspace, #settings { max-width: calc(100vw - 2 * var(--inset)); margin-inline: auto; }
 #workspace { min-height: 100%; padding: 8px 0 16px; display: flex; flex-direction: column; }
 #workspace > * { flex-shrink: 0; }
 #workspace:has(#welcome:not([hidden])):not(:has(#notice:not([hidden]), #error:not([hidden]))) { justify-content: safe center; }
@@ -89,7 +94,7 @@ ol#steps { padding: 0; list-style: none; margin: 6px 0 4px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 
-footer { padding: 8px 14px 16px; }
+footer { padding: 8px var(--inset) 16px; }
 #ask-form { background: var(--vscode-input-background); border: 1px solid color-mix(in srgb, var(--vscode-foreground) 18%, transparent); border-radius: 20px; padding: 8px; transition: border-color 150ms, box-shadow 150ms; }
 #ask-form:focus-within { border-color: var(--vscode-focusBorder); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
 #ask-input { display: block; border: none; outline: none; background: transparent; padding: 4px 6px; resize: none; min-height: 58px; max-height: max(58px, 20vh); field-sizing: content; font-size: 15px; }
@@ -107,7 +112,7 @@ footer { padding: 8px 14px 16px; }
 .reference button { margin-left: auto; font-size: 18px; width: 36px; flex: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
-#typing-note { --note-color: var(--accent); margin: 0 12px 8px; padding: 8px 10px; background: color-mix(in srgb, var(--note-color) 7%, transparent); border-radius: 8px; max-height: 28vh; overflow: auto; font-size: 14px; overflow-wrap: anywhere; }
+#typing-note { --note-color: var(--accent); margin: 0 var(--inset) 8px; padding: 8px 10px; background: color-mix(in srgb, var(--note-color) 7%, transparent); border-radius: 8px; max-height: 28vh; overflow: auto; font-size: 14px; overflow-wrap: anywhere; }
 #typing-note.problem { --note-color: var(--vscode-editorWarning-foreground); }
 #typing-note.cleared { --note-color: var(--vscode-testing-iconPassed); }
 #typing-note .section-heading { color: var(--note-color); font-size: 13px; margin: 0 0 4px; }
@@ -128,7 +133,7 @@ section.card, .notice, .error, #typing-note { border-radius: 16px; }
 header, footer, #tools, #goal-form, #settings { animation: margin-rise 240ms cubic-bezier(.22, .9, .32, 1) backwards; }
 .mark, .notice, .error, #typing-note { animation: margin-pop 280ms cubic-bezier(.3, 1.4, .5, 1) backwards; }
 @media (max-width: 270px) {
-  header, main, footer { padding-inline: 10px; }
+  body { --inset: 14px; }
   .mode button { padding-inline: 7px; }
   .action { gap: 8px; padding-inline: 9px; }
 }
@@ -146,10 +151,21 @@ header, footer, #tools, #goal-form, #settings { animation: margin-rise 240ms cub
   #welcome:not([hidden]) + #live-status { margin-bottom: 10px; }
 }
 @media (max-height: 460px) {
+  header { padding-block: 5px; }
+  footer { padding-block: 5px 10px; }
+  #ask-input { min-height: 32px; max-height: calc(2lh + 8px); }
+  #typing-note, #references { max-height: 14vh; }
+}
+@media (max-height: 390px) and (max-width: 230px) {
+  body { --inset: 10px; }
+  header, footer { padding-block: 4px; }
+  .controls { gap: 3px; }
+  #ask-input { font-size: 14px; line-height: 20px; }
+}
+@media (max-height: 300px) {
   body { overflow-y: auto; }
   main { flex: none; overflow: visible; }
   #workspace { min-height: auto; }
-  header, footer, #typing-note { flex-shrink: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
@@ -180,8 +196,15 @@ body.vscode-high-contrast .tok-k, body.vscode-high-contrast .tok-s, body.vscode-
 #agent-select { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 4px 9px; font-size: 13px; font-weight: 550; color: var(--vscode-foreground); border-radius: 18px; }
 #agent-select:hover { background: var(--soft); }
 #agent-select svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 2; fill: none; }
-.agent-light { width: 8px; height: 8px; border: 1px solid var(--vscode-descriptionForeground); border-radius: 50%; }
-.linked .agent-light { background: var(--accent); border-color: transparent; }
-.linked.claude .agent-light { background: #e5986e; }
-#agent-mode { color: var(--vscode-descriptionForeground); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-light { color: var(--vscode-descriptionForeground); font-size: 16px; line-height: 1; }
+.linked .agent-light, .message-role.assistant { color: var(--accent); }
+.message-role.assistant::before { content: '✦' / ''; margin-right: 5px; }
 #model-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+
+#agent-select { max-width: 100%; }
+#agent-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+#model-label { background: var(--soft); border-radius: 18px; padding: 6px 11px; color: var(--vscode-foreground); }
+#model-label::after { content: '⌄'; margin-left: 6px; color: var(--accent); }
+#model-label:hover { background: var(--vscode-toolbar-hoverBackground); }
+.message-role { overflow-wrap: anywhere; }

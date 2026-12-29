@@ -66,7 +66,10 @@
 .margin-start .ms-next { margin-left: auto; flex-direction: row-reverse; }
 .margin-start .ms-next .codicon { font-size: 18px; }
 .margin-start .ms-suggestions { justify-content: center; flex-wrap: wrap; gap: 9px; margin: 21px auto; }
-.margin-start button.ms-example { font-size: 13px; padding: 8px 15px; border: 1px solid var(--vscode-contrastBorder, var(--mx-edge)); background: color-mix(in srgb, var(--mx-panel) 62%, transparent); }
+.margin-start button.ms-example { font-size: 13px; padding: 8px 12px; border: 1px solid var(--vscode-contrastBorder, var(--mx-edge)); background: color-mix(in srgb, var(--mx-panel) 62%, transparent); }
+.margin-start button.ms-more { gap: 6px; color: var(--mx-muted); font-size: 13px; padding: 8px 9px; }
+.margin-start button.ms-more:hover { color: var(--mx-accent); }
+.margin-start .ms-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .margin-start .ms-example .codicon { color: var(--mx-accent); }
 .margin-start .ms-example:nth-child(2) .codicon { color: color-mix(in srgb, #b28cff 80%, var(--mx-ink)); }
 .margin-start .ms-example:nth-child(3) .codicon { color: color-mix(in srgb, #39cba4 80%, var(--mx-ink)); }
@@ -133,3 +136,5 @@
 @keyframes ms-arrive { from { opacity: 0; transform: scale(.6) rotate(-20deg); } }
 
 @media (max-width: 700px) { .margin-start .ms-agents .ms-label { display: none; } }
+
+.margin-start .ms-account .ms-label { max-width: min(26vw, 240px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

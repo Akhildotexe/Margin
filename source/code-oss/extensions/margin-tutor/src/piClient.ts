@@ -15,18 +15,21 @@ export interface Limits {
 	windows: { label: string; usedPercent: number; resetsAt?: number; remaining?: number; limit?: number }[];
 }
 export interface AgentProfile { models?: { id: string; name: string }[]; limits?: Limits }
-interface Probe { type: 'claude_models' | 'codex_usage'; resolve: (profile: AgentProfile) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
+interface Probe { type: 'codex_usage'; resolve: (profile: AgentProfile) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
 
+interface PiModel { id: string; name: string; provider: string }
 interface HarnessEvent {
+	piModels?: PiModel[];
 	profile?: AgentProfile; limits?: Limits; issue?: string;
 	id?: string; type: string; text?: string; message?: string; subscription?: boolean;
 	models?: { id: string; name: string }[];
 	event?: { url?: string; instructions?: string; message?: string };
 }
-interface Pending { claude: boolean; resolve: (text: string) => void; reject: (error: Error) => void; delta?: (text: string) => void; cleanup: () => void }
+interface Pending { otherProvider?: boolean; resolve: (text: string) => void; reject: (error: Error) => void; delta?: (text: string) => void; cleanup: () => void }
 
 /** An isolated Pi SDK process that uses Pi's own OAuth credential storage. */
 export class PiClient implements vscode.Disposable {
+	piModels: PiModel[] = [];
 	ready = false;
 	subscription = false;
 	models: { id: string; name: string }[] = [];
@@ -35,16 +38,14 @@ export class PiClient implements vscode.Disposable {
 	loggingIn = false;
 	private process?: ChildProcessWithoutNullStreams;
 	private startupTimer?: ReturnType<typeof setTimeout>;
-	private attempt?: { id: string; timer: ReturnType<typeof setTimeout>; url?: vscode.Uri };
+	private attempt?: { id: string; timer: ReturnType<typeof setTimeout>; url?: string; opening?: boolean };
 	private issue?: 'expired' | 'failed' | 'unavailable';
 	private tutorIssue?: 'network' | 'plan' | 'model' | 'other';
 	get connection() {
 		return { ready: this.ready, subscription: this.subscription, loggingIn: this.loggingIn, prompt: this.loginPrompt,
-			message: this.message, canReopen: !!this.attempt?.url, issue: this.issue, tutorIssue: this.tutorIssue };
+			message: this.message, canReopen: !!this.attempt?.url && !this.attempt.opening, issue: this.issue, tutorIssue: this.tutorIssue };
 	}
 	private readonly probes = new Map<string, Probe>();
-	private readonly usage = new vscode.EventEmitter<Limits>();
-	readonly onDidReceiveClaudeLimits = this.usage.event;
 	private pending = new Map<string, Pending>();
 	private changed = new vscode.EventEmitter<void>();
 	readonly onDidChange = this.changed.event;
@@ -52,6 +53,12 @@ export class PiClient implements vscode.Disposable {
 
 	constructor(readonly resources: string, private readonly storage: string) { }
 	get node(): string { return join(this.resources, 'Runtime', 'node'); }
+
+	clearModelIssue(): void {
+		if (this.tutorIssue !== 'model') { return; }
+		this.tutorIssue = undefined;
+		this.changed.fire();
+	}
 
 	start(): void {
 		if (this.process || this.disposed) { return; }
@@ -87,9 +94,9 @@ export class PiClient implements vscode.Disposable {
 	private expired(): void {
 		// A stored login can be expired. Stop automatic retries and keep local teaching available.
 		this.subscription = false; this.issue = 'expired'; this.tutorIssue = undefined;
-		this.message = vscode.l10n.t('Sign in again to resume ChatGPT reviews. Local hints still work.');
+		this.message = vscode.l10n.t('Sign in again to resume reviews with Margo. Local hints still work.');
 		for (const [id, request] of this.pending) {
-			if (!request.claude) { this.pending.delete(id); request.cleanup(); request.reject(new Error(this.message)); }
+			this.pending.delete(id); request.cleanup(); request.reject(new Error(this.message));
 		}
 		this.changed.fire();
 	}
@@ -104,15 +111,12 @@ export class PiClient implements vscode.Disposable {
 			else { probe.reject(Object.assign(new Error(event.message || vscode.l10n.t('Usage is unavailable.')), { issue: event.issue })); }
 			return;
 		}
-		if (event.type === 'limits' && event.limits && event.id && this.pending.get(event.id)?.claude) {
-			this.usage.fire(event.limits);
-			return;
-		}
 		if (event.type === 'status') {
 			clearTimeout(this.startupTimer);
 			if (event.id === this.attempt?.id && this.attempt) { this.clearAttempt(); }
 			this.issue = undefined; this.tutorIssue = undefined;
 			this.ready = true; this.subscription = event.subscription === true;
+			this.piModels = event.piModels ?? [];
 			this.models = Array.isArray(event.models) ? event.models : [];
 			this.message = this.subscription ? vscode.l10n.t('Codex subscription connected') : vscode.l10n.t('Sign in with ChatGPT');
 			this.changed.fire();
@@ -120,10 +124,10 @@ export class PiClient implements vscode.Disposable {
 			this.pending.get(event.id)?.delta?.(event.text || '');
 		} else if ((event.type === 'done' || event.type === 'error') && event.id) {
 			const pending = this.pending.get(event.id);
-			if (pending?.claude) {
+			if (pending?.otherProvider) {
 				this.pending.delete(event.id); pending.cleanup();
 				if (event.type === 'done') { pending.resolve(event.text || ''); }
-				else { pending.reject(Object.assign(new Error(event.message || vscode.l10n.t('Claude couldn’t reply.')), { issue: event.issue })); }
+				else { pending.reject(new Error(vscode.l10n.t('Pi couldn’t respond. Check your model and provider in Usage.'))); }
 				return;
 			}
 			if (event.type === 'error' && pending && (event.issue === 'expired' || /invalid_refresh_token|invalid_grant|refresh_token_reused|token_expired|\b401\b|unauthorized|authentication (?:required|failed)/i.test(event.message || ''))) {
@@ -136,12 +140,13 @@ export class PiClient implements vscode.Disposable {
 				else {
 					const message = event.message || '';
 					this.tutorIssue = /fetch failed|ECONN|ENOTFOUND|timed out|network/i.test(message) ? 'network'
+						: /model.*(unavailable|not available|unsupported|not supported|not found)|unsupported model/i.test(message) ? 'model'
 						: /quota|usage limit|subscription|rate.?limit|payment|429|403/i.test(message) ? 'plan'
-						: /model.*(unavailable|not available|unsupported|not found)/i.test(message) ? 'model' : 'other';
-					const explanation = this.tutorIssue === 'plan' ? vscode.l10n.t('Check your ChatGPT plan or usage limit and try again.')
-						: this.tutorIssue === 'network' ? vscode.l10n.t('Couldn’t reach ChatGPT. Check your connection and try again.')
+						: 'other';
+					const explanation = this.tutorIssue === 'plan' ? vscode.l10n.t('Check your plan in Usage or choose another model for Margo.')
+						: this.tutorIssue === 'network' ? vscode.l10n.t('Margo couldn’t reach the selected model. Check your connection and try again.')
 						: this.tutorIssue === 'model' ? vscode.l10n.t('Choose another model in Tutor settings.')
-						: vscode.l10n.t('Tutor couldn’t reply. Try again or reconnect in Tutor settings.');
+						: vscode.l10n.t('Margo couldn’t reply. Try again or reconnect in Tutor settings.');
 					pending.reject(new Error(explanation));
 				}
 				if (previous !== this.tutorIssue) { this.changed.fire(); }
@@ -151,15 +156,13 @@ export class PiClient implements vscode.Disposable {
 		} else if (this.attempt && event.id === this.attempt.id) {
 			if (event.type === 'auth_event') {
 				const raw = event.event?.url;
-				try {
-					const url = new URL(raw || '');
-					if (!raw || url.origin !== 'https://auth.openai.com' || url.pathname !== '/oauth/authorize' || url.username || url.password) { throw new Error(); }
-					this.attempt.url = vscode.Uri.parse(raw, true);
-					this.waitForBrowser();
-					void this.openBrowser();
-				} catch {
+				if (!raw?.startsWith('https://auth.openai.com/oauth/authorize?') || raw.length > 8192 || !URL.canParse(raw)) {
 					this.endLogin(vscode.l10n.t('The sign-in link could not be opened. Try again.'));
+					return;
 				}
+				this.attempt.url = raw;
+				this.waitForBrowser();
+				void this.openBrowser();
 			} else if (event.type === 'auth_prompt') {
 				if (!this.attempt.url) { this.waitForBrowser(); }
 				this.loginPrompt = vscode.l10n.t('Paste the return URL or authorization code from your browser.');
@@ -175,7 +178,7 @@ export class PiClient implements vscode.Disposable {
 		this.process.stdin.write(JSON.stringify(message) + '\n');
 	}
 
-	probe(type: 'codex_usage' | 'claude_models', apiKey?: string): Promise<AgentProfile> {
+	probe(type: 'codex_usage'): Promise<AgentProfile> {
 		if (!this.ready) { return Promise.reject(new Error(this.message)); }
 		const id = randomUUID();
 		return new Promise((resolve, reject) => {
@@ -185,13 +188,14 @@ export class PiClient implements vscode.Disposable {
 				reject(new Error(vscode.l10n.t('Checking usage took too long. Try again.')));
 			}, 20_000);
 			this.probes.set(id, { type, resolve, reject, timer });
-			try { this.write({ id, type, apiKey }); }
+			try { this.write({ id, type }); }
 			catch (error) { clearTimeout(timer); this.probes.delete(id); reject(error); }
 		});
 	}
 
-	prompt(context: object, signal: AbortSignal, delta?: (text: string) => void, claudeKey?: string): Promise<string> {
-		if (!this.ready || (!claudeKey && !this.subscription)) { return Promise.reject(new Error(this.message)); }
+	prompt(context: object, signal: AbortSignal, delta?: (text: string) => void, piProvider?: string): Promise<string> {
+		const otherProvider = !!piProvider && piProvider !== 'openai-codex';
+		if (!this.ready || (!otherProvider && !this.subscription)) { return Promise.reject(new Error(this.message)); }
 		if (signal.aborted) { return Promise.reject(new Error('cancelled')); }
 		const id = randomUUID();
 		return new Promise((resolve, reject) => {
@@ -204,13 +208,13 @@ export class PiClient implements vscode.Disposable {
 				if (!this.pending.delete(id)) { return; }
 				cleanup();
 				try { this.write({ type: 'abort', target: id }); } catch { /* Disconnected. */ }
-				if (!claudeKey) { this.tutorIssue = 'network'; this.changed.fire(); }
-				reject(new Error(vscode.l10n.t('The tutor took too long to reply. Check your connection and try again.')));
+				if (!otherProvider) { this.tutorIssue = 'network'; this.changed.fire(); }
+				reject(new Error(vscode.l10n.t('Margo’s reply took too long. Check your connection and try again.')));
 			}, 125_000);
 			const cleanup = () => { clearTimeout(timer); signal.removeEventListener('abort', abort); };
-			this.pending.set(id, { claude: !!claudeKey, resolve, reject, delta, cleanup });
+			this.pending.set(id, { otherProvider, resolve, reject, delta, cleanup });
 			signal.addEventListener('abort', abort, { once: true });
-			try { this.write({ ...context, id, type: 'prompt', ...(claudeKey ? { agent: 'claude', apiKey: claudeKey } : {}) }); }
+			try { this.write({ ...context, piProvider, id, type: 'prompt' }); }
 			catch (error) { this.pending.delete(id); cleanup(); reject(error); }
 		});
 	}
@@ -239,14 +243,32 @@ export class PiClient implements vscode.Disposable {
 	}
 	async openBrowser(): Promise<void> {
 		const attempt = this.attempt;
-		if (!attempt?.url) { return; }
+		if (!attempt?.url || attempt.opening) { return; }
+		attempt.opening = true;
 		this.message = vscode.l10n.t('Finish signing in with ChatGPT in your browser. This window will update automatically.');
 		this.changed.fire();
 		let opened = false;
-		try { opened = await vscode.env.openExternal(attempt.url); } catch { /* Offer to retry without displaying the URL. */ }
-		if (!opened && attempt === this.attempt) {
-			this.message = vscode.l10n.t('Your browser didn’t open. Choose Open browser to try again.'); this.changed.fire();
-		}
+		try {
+			opened = process.platform === 'darwin'
+				? await this.openMacSignIn(attempt.url)
+				: await vscode.env.openExternal(vscode.Uri.parse(attempt.url, true));
+		} catch { /* Offer to retry without displaying the URL. */ }
+		if (attempt !== this.attempt) { return; }
+		attempt.opening = false;
+		if (!opened) { this.message = vscode.l10n.t('Your browser didn’t open. Choose Open browser again to retry.'); }
+		this.changed.fire();
+	}
+	private openMacSignIn(url: string): Promise<boolean> {
+		// The bundled helper validates the callback and opens only this OAuth request in the default browser.
+		return new Promise(resolve => {
+			const child = spawn(join(this.resources, 'Runtime', 'MarginSignIn'), [], {
+				stdio: ['pipe', 'ignore', 'ignore'], timeout: 10_000
+			});
+			child.once('error', () => resolve(false));
+			child.once('close', code => resolve(code === 0));
+			child.stdin.on('error', () => resolve(false));
+			child.stdin.end(url);
+		});
 	}
 	submitLogin(value: string): void {
 		if (!this.attempt || !this.loginPrompt || !value.trim()) { return; }
@@ -278,5 +300,5 @@ export class PiClient implements vscode.Disposable {
 		this.probes.clear(); this.changed.fire();
 	}
 	reconnect(): void { const previous = this.process; this.process = undefined; previous?.stdin.end(); previous?.kill(); this.fail(vscode.l10n.t('Reconnecting tutor…')); this.start(); }
-	dispose(): void { this.disposed = true; const child = this.process; this.process = undefined; child?.stdin.end(); child?.kill(); this.fail(vscode.l10n.t('Tutor closed.')); this.changed.dispose(); this.usage.dispose(); }
+	dispose(): void { this.disposed = true; const child = this.process; this.process = undefined; child?.stdin.end(); child?.kill(); this.fail(vscode.l10n.t('Tutor closed.')); this.changed.dispose(); }
 }

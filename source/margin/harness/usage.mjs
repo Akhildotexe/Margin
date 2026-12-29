@@ -134,7 +134,7 @@ export async function readAccountLimits(credentials, signal, launch = spawn) {
           try { finish(codexLimits(response.result)); } catch { fail(); }
         }
       });
-      send('initialize', 1, { clientInfo: { name: 'margin', title: 'Margin', version: '3.4.0' }, capabilities: { experimentalApi: true } });
+      send('initialize', 1, { clientInfo: { name: 'margin', title: 'Margin', version: '3.5.0' }, capabilities: { experimentalApi: true } });
     });
   } finally {
     await rm(home, { recursive: true, force: true, maxRetries: 2 });

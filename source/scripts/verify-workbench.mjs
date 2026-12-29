@@ -21,14 +21,14 @@ const manifest = JSON.parse(readFileSync(join(tutor, 'package.json'), 'utf8'));
 assert.equal(manifest.main, './dist/extension.js', 'Missing Tutor entry point');
 const files = [
   manifest.main, 'media/tutor.html', 'media/tutor.css', 'media/tutor.js',
-  ...['bridge.mjs', 'usage.mjs', 'claude.mjs', 'claude-status.mjs',
+  ...['bridge.mjs', 'prompts.cjs', 'usage.mjs', 'claude-status.mjs',
     'node_modules/@earendil-works/pi-coding-agent/dist/index.js'].map(file => 'resources/Harness/' + file)
 ];
 for (const file of files) {
   const info = statSync(join(tutor, file));
   assert.ok(info.isFile() && info.size > 0, `Missing or empty Tutor resource: ${file}`);
 }
-for (const client of ['node', 'codex']) {
+for (const client of ['node', 'codex', 'MarginSignIn']) {
   const path = join(tutor, 'resources/Runtime', client);
   assert.ok(statSync(path).isFile(), `Missing bundled client: ${client}`);
   accessSync(path, constants.X_OK);

@@ -12,6 +12,10 @@ if [[ ! -x "$NODE_HOME/bin/node" ]]; then
   tar -xzf ".toolchain/node-v${NODE_VERSION}-darwin-arm64.tar.gz" -C .toolchain
 fi
 export PATH="$NODE_HOME/bin:$PATH"
+TUTOR=code-oss/extensions/margin-tutor
+if [[ ! -d "$TUTOR/node_modules/smol-toml" || ! -d "$TUTOR/node_modules/jsonc-parser" ]]; then
+  npm ci --prefix "$TUTOR" --include=dev --ignore-scripts --no-fund --no-audit
+fi
 export NODE_OPTIONS='--max-old-space-size=8192'
 if [[ ! -d code-oss/node_modules ]]; then (cd code-oss && npm ci); fi
 if [[ ! -d margin/harness/node_modules ]]; then npm ci --prefix margin/harness --ignore-scripts; fi

@@ -23,7 +23,7 @@ import { ContributionEnablementState, isContributionEnabled } from '../../chat/c
 import { IMcpServer, IMcpService, IMcpWorkbenchService, McpConnectionState, McpServerTransportType } from '../../mcp/common/mcpTypes.js';
 import { isRecord, MarginLaunch, validEndpoint, validHeader, validServerName } from './marginMcpCatalog.js';
 
-type Source = 'folder' | 'dot' | 'workspace';
+type Source = 'folder' | 'dot' | 'workspace' | 'cursor';
 type Configs = Map<string, unknown>;
 
 export class MarginProjectError extends Error { }
@@ -56,9 +56,10 @@ export class MarginMcpProject extends Disposable {
 		@IMcpWorkbenchService private readonly workbench: IMcpWorkbenchService,
 	) {
 		super();
-		this.resource = source === 'workspace' ? workspace.getWorkspace().configuration! : source === 'dot' ? joinPath(folder.uri, '.mcp.json') : joinPath(folder.uri, '.vscode', 'mcp.json');
-		this.path = source === 'workspace' ? ['settings', 'mcp', 'servers'] : source === 'dot' ? ['mcpServers'] : ['servers'];
-		this.label = source === 'workspace' ? basename(this.resource) : folder.name + (source === 'dot' ? '/.mcp.json' : '/.vscode/mcp.json');
+		const relative = source === 'dot' ? '.mcp.json' : source === 'cursor' ? '.cursor/mcp.json' : '.vscode/mcp.json';
+		this.resource = source === 'workspace' ? workspace.getWorkspace().configuration! : joinPath(folder.uri, relative);
+		this.path = source === 'workspace' ? ['settings', 'mcp', 'servers'] : this.claudeFormat ? ['mcpServers'] : ['servers'];
+		this.label = source === 'workspace' ? basename(this.resource) : folder.name + '/' + relative;
 		this._register(files.onDidFilesChange(event => { if (event.contains(this.resource)) { this.reload.schedule(); } }));
 		this._register(trust.onDidChangeTrust(() => this.changed.fire()));
 		this._register(config.onDidChangeConfiguration(e => { if (e.affectsConfiguration(mcpAccessConfig)) { this.changed.fire(); } }));
@@ -76,6 +77,8 @@ export class MarginMcpProject extends Disposable {
 		}));
 		this.refresh();
 	}
+
+	get claudeFormat(): boolean { return this.source === 'dot' || this.source === 'cursor'; }
 
 	get restriction(): string {
 		if (!this.workspace.getWorkspace().folders.some(f => isEqual(f.uri, this.folder.uri)) || (this.source === 'workspace' && !isEqual(this.resource, this.workspace.getWorkspace().configuration ?? undefined))) {
@@ -124,6 +127,7 @@ export class MarginMcpProject extends Disposable {
 			this.error = '';
 		} catch (error) {
 			if (revision !== this.revision) { return; }
+			this.configs.clear();
 			this.error = error instanceof MarginProjectError ? error.message : localize('mcp.readError', "Couldn’t read {0}. Check the file and its permissions.", this.label);
 		}
 		this.loaded = true;
@@ -161,11 +165,11 @@ export class MarginMcpProject extends Disposable {
 		// Edit a single JSONC path. This keeps other servers, input definitions and comments intact.
 		const edits: IJSONValue[] = [];
 		let value: unknown = next;
-		if (this.source === 'dot' && next) {
+		if (this.claudeFormat && next) {
 			value = next.type === 'http' ? { url: next.url } : { command: next.command, args: next.args };
 		}
 		if (next?.type === 'http' && next.auth) {
-			if (this.source === 'dot' || !validEndpoint(next.url) || !validHeader(next.auth.name)) {
+			if (this.claudeFormat || !validEndpoint(next.url) || !validHeader(next.auth.name)) {
 				throw new MarginProjectError(localize('mcp.invalidAuth', "Use the JSON editor for this authentication method."));
 			}
 			// Each server gets a fresh reference. A changed endpoint must never inherit another host's saved input.
@@ -181,7 +185,7 @@ export class MarginMcpProject extends Disposable {
 		if (this.error || JSON.stringify(this.configs.get(name)) !== JSON.stringify(value)) {
 			throw new MarginProjectError(this.error || localize('mcp.verify', "The change could not be verified. Check mcp.json."));
 		}
-		if (this.source !== 'dot') { await this.workbench.queryLocal(); }
+		if (!this.claudeFormat) { await this.workbench.queryLocal(); }
 	}
 
 	async start(name: string, reviewed: unknown, server: IMcpServer, reconnect = false): Promise<void> {

@@ -21,7 +21,12 @@ createInterface({ input: process.stdin }).on('line', line => {
   const { id, type, kind, automatic, editedLine } = request;
   appendFileSync(process.env.MARGIN_FIXTURE_LOG, JSON.stringify({ type, kind, automatic, editedLine }) + '\n');
   // Simulate responses only. Never open a browser, read credentials or log submitted codes.
-  if (type === 'login') return send({ id, type: 'auth_prompt', promptType: 'manual_code' });
+  if (type === 'login') {
+    const params = new URLSearchParams({ client_id: 'fixture', response_type: 'code', state: 'fixture',
+      code_challenge_method: 'S256', code_challenge: 'fixture', redirect_uri: 'http://localhost:1455/auth/callback' });
+    send({ id, type: 'auth_event', event: { url: 'https://auth.openai.com/oauth/authorize?' + params } });
+    return send({ id, type: 'auth_prompt', promptType: 'manual_code' });
+  }
   if (type === 'cancel_login') return setTimeout(() => connected(id), 150);
   if (type === 'auth_response') {
     if (request.value !== 'example-success') return send({ id, type: 'error', message: 'simulated-private-error' });

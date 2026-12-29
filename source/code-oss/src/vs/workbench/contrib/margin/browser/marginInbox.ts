@@ -76,17 +76,9 @@ export class MarginInbox extends Disposable {
 		void this.commands.executeCommand(command).then(undefined, () => undefined);
 	}
 
-	connection(state: MarginConnection, claude = false): void {
+	connection(state: MarginConnection): void {
 		if (state.subscription || state.loggingIn) { this.set('account', undefined); return; }
 		if (!state.ready && !state.issue) { return; }
-		if (claude) {
-			this.set('account', {
-				title: state.issue === 'expired' ? localize('inbox.claudeExpired', "Claude needs a new key") : localize('inbox.claude', "Claude is disconnected"),
-				detail: localize('inbox.claudeHint', "Connect Claude or switch to ChatGPT. Your local hints still work."),
-				action: localize('inbox.agents', "Agents & usage"), command: 'margin.agents', icon: 'account', urgent: !!state.issue
-			});
-			return;
-		}
 		const lost = state.issue === 'unavailable';
 		this.set('account', {
 			title: lost ? localize('inbox.offline', "Tutor is disconnected") : state.issue === 'expired' ? localize('inbox.expired', "Your ChatGPT session ended")
@@ -97,10 +89,10 @@ export class MarginInbox extends Disposable {
 		});
 	}
 
-	tutorIssue(kind?: 'network' | 'plan' | 'model' | 'other', claude = false): void {
+	tutorIssue(kind?: 'network' | 'plan' | 'model' | 'other', tutorLabel?: string): void {
 		this.set('tutor', kind ? {
 			title: localize('inbox.tutor', "Tutor couldn’t reply"),
-			detail: kind === 'plan' && claude ? localize('inbox.api', "Check Claude API usage and billing, then try again.")
+			detail: kind === 'plan' && tutorLabel ? localize('inbox.limit', "{0} reached its usage limit. Try again after it resets or choose another tutor.", tutorLabel)
 				: kind === 'plan' ? localize('inbox.usage', "Check your ChatGPT plan or usage limit, then try again.")
 				: kind === 'network' ? localize('inbox.network', "Check your internet connection and try again.")
 				: kind === 'model' ? localize('inbox.model', "Choose an available model in Tutor settings.") : localize('inbox.try', "Check Tutor settings, then try your question again."),

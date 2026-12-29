@@ -1,0 +1,18 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Monaco controls scrolling, hit testing and the minimap hover lifecycle.
+   A small radius follows the native workbench without shrinking the target. */
+.monaco-workbench .part.editor .minimap-slider-horizontal {
+	border-radius: 4px;
+}
+.monaco-workbench .part.editor .editor-scrollable > .scrollbar.vertical > .slider,
+.monaco-workbench .part.editor .minimap-slider {
+	cursor: grab;
+}
+.monaco-workbench .part.editor .minimap-slider.active,
+.monaco-workbench .part.editor .editor-scrollable > .scrollbar.vertical > .slider.active {
+	cursor: grabbing;
+}

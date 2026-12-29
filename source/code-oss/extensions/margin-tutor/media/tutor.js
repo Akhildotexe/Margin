@@ -1,13 +1,14 @@
 /* All model content is rendered as text nodes. No HTML or command links are accepted. */
 const vscode = acquireVsCodeApi();
 const $ = id => document.getElementById(id);
+const assistantName = $('agent-name').textContent;
 const send = (command, value) => vscode.postMessage({ command, value, agent: state.agent });
 let state = {};
-const drafts = new Map();
 let editingGoal = false;
 let toolsOpen = false;
 let chatMode = false;
 let conversationSignature = '';
+let stepsSignature = '';
 function text(id, value) { if ($(id).textContent !== (value || '')) $(id).textContent = value || ''; }
 function visible(id, condition) { $(id).hidden = !condition; }
 function element(tag, className, value) { const node = document.createElement(tag); if (className) node.className = className; if (value) node.textContent = value; return node; }
@@ -117,12 +118,12 @@ function setMode(chat) {
   chatMode = chat;
   $('guide-mode').setAttribute('aria-pressed', String(!chat));
   $('chat-mode').setAttribute('aria-pressed', String(chat));
-  text('prompt-label', chat ? 'Ask your tutor' : 'Describe what you want to do');
+  text('prompt-label', chat ? 'Ask ' + assistantName : 'Describe what you want to do');
   const action = chat ? 'Send message' : 'Start walkthrough';
   $('ask-send').title = action + ' (Enter)';
   $('ask-send').setAttribute('aria-label', action);
   const file = state.file && state.file.length <= 24 ? state.file : 'your code';
-  $('ask-input').placeholder = chat ? `Ask about ${file}…` : 'Walk me through…';
+  $('ask-input').placeholder = chat ? (state.file ? `Ask about ${file}…` : 'Ask a question…') : 'Walk me through…';
 }
 function editGoal(open) {
   editingGoal = open;
@@ -132,21 +133,16 @@ function editGoal(open) {
   $(open ? 'goal-input' : 'edit-goal').focus();
 }
 function render(next) {
-  if (state.agent && next.agent !== state.agent) {
-    drafts.set(state.agent, $('ask-input').value);
-    $('ask-input').value = drafts.get(next.agent) || '';
-    $('goal-input').value = next.goal || '';
-    editingGoal = false;
-    conversationSignature = '';
-  }
-  const claude = next.agent === 'claude';
-  const openingSettings = next.settings && (!state.settings || next.agent !== state.agent);
-  text('agent-name', next.agentName || 'ChatGPT');
-  $('agent-select').classList.toggle('claude', claude);
+  const openingSettings = next.settings && !state.settings;
+  const signature = JSON.stringify(next.history);
+  const scroll = $('scroll-area');
+  const startedChat = next.chatting && !state.chatting;
+  const nearEnd = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 16;
+  const followChat = !next.settings && (startedChat || (nearEnd && (
+    (signature !== conversationSignature && next.history.length && (!next.lesson || next.chatting || state.chatting)) ||
+    (next.error && next.error !== state.error) || (next.notice && next.notice !== state.notice))));
   $('agent-select').classList.toggle('linked', !!next.connection.subscription);
-  text('agent-mode', claude && next.connection.subscription ? next.automatic ? 'Live · API' : 'On request · API' : '');
-  text('login', claude ? 'Connect Claude' : 'Sign in with ChatGPT');
-  visible('effort', !claude); visible('effort-label', !claude);
+  $('agent-select').setAttribute('aria-label', assistantName + (next.connection.subscription ? ', connected. Manage providers and usage' : '. Connect a provider'));
   if (next.starter && !state.starter) chatMode = next.starter.style === 'build';
   visible('first-step', !!next.starter && !next.lesson && !next.observation && !next.busy && !next.history?.length);
   if (next.starter) {
@@ -172,14 +168,18 @@ function render(next) {
     const item = element('div', 'reference'); item.append(element('span', '', name));
     const remove = element('button', 'quiet', '×'); remove.title = 'Remove ' + name; remove.onclick = () => send('removeContext', name); item.append(remove); return item;
   }));
-  visible('settings', next.settings); text('connection-message', next.connection.message);
-  visible('login', !next.connection.subscription && !next.connection.loggingIn); $('login').disabled = !next.connection.ready;
+  visible('settings', next.settings);
+  // Show the actual routing details in Connection, separate from the speaker.
+  text('connection-message', next.connection.subscription ? (next.tutorLabel || 'Codex · ' + next.model) : next.connection.message);
+  const codex = next.agent === 'chatgpt';
+  for (const id of ['reconnect', 'model', 'model-title', 'effort-label', 'effort']) visible(id, codex);
+  visible('login', codex && !next.connection.subscription && !next.connection.loggingIn); $('login').disabled = !next.connection.ready;
   const models = next.connection.models || [];
   if (JSON.stringify(models) !== $('model').dataset.models) {
     $('model').replaceChildren(...models.map(model => { const option = element('option', '', model.name || model.id); option.value = model.id; return option; }));
     $('model').dataset.models = JSON.stringify(models);
   }
-  if (openingSettings || !$('model').value) $('model').value = next.model;
+  if (openingSettings || !$('model').value || next.agent !== 'chatgpt') $('model').value = next.model;
   if (openingSettings) {
     $('effort').value = next.effort;
     $('typing-hints').checked = !!next.typingHints;
@@ -188,22 +188,27 @@ function render(next) {
   }
   visible('workspace', !next.settings);
   visible('composer', !next.settings);
-  if (openingSettings) $('scroll-area').scrollTop = 0;
+  if (openingSettings) scroll.scrollTop = 0;
   visible('walkthrough', !!next.lesson);
   if (next.lesson) {
     const lesson = next.lesson; text('lesson-title', lesson.title);
     $('progress-bar').style.width = `${Math.round((lesson.index / Math.max(1, lesson.steps.length)) * 100)}%`;
-    $('steps').replaceChildren(...lesson.steps.map((step, index) => {
-      const row = element('li', 'step' + (index === lesson.index ? ' active' : index < lesson.index ? ' done' : ''));
-      row.append(element('span', 'step-number', index < lesson.index ? '✓' : String(index + 1)));
-      const content = element('div', 'step-content'); content.append(element('div', 'step-title', step.title));
-      if (index === lesson.index) {
-        content.append(element('p', 'next-action', step.action));
-        if (step.code) { const sample = element('pre', 'code'); highlight(sample, step.code, ''); content.append(sample); }
-        content.append(element('p', 'muted small', step.explanation));
-      }
-      row.append(content); return row;
-    }));
+    // Keep the reader's scroll anchor and text selection during status updates.
+    const signature = JSON.stringify([lesson.index, lesson.steps]);
+    if (stepsSignature !== signature) {
+      stepsSignature = signature;
+      $('steps').replaceChildren(...lesson.steps.map((step, index) => {
+        const row = element('li', 'step' + (index === lesson.index ? ' active' : index < lesson.index ? ' done' : ''));
+        row.append(element('span', 'step-number', index < lesson.index ? '✓' : String(index + 1)));
+        const content = element('div', 'step-content'); content.append(element('div', 'step-title', step.title));
+        if (index === lesson.index) {
+          content.append(element('p', 'next-action', step.action));
+          if (step.code) { const sample = element('pre', 'code'); highlight(sample, step.code, ''); content.append(sample); }
+          content.append(element('p', 'muted small', step.explanation));
+        }
+        row.append(content); return row;
+      }));
+    }
     visible('stale', lesson.stale); text('stale', staleMessage(next)); $('show-step').disabled = lesson.stale;
     $('check-step').disabled = !!next.busy;
     text('check-step', lesson.steps[lesson.index]?.target === 'code' ? 'Check now' : 'Show target');
@@ -216,25 +221,24 @@ function render(next) {
     visible('observation-code', !!hint.code); text('observation-code', hint.code);
   }
   visible('notice', !!next.notice); text('notice', next.notice); visible('error', !!next.error); text('error', next.error);
-  const signature = JSON.stringify(next.history);
   if (signature !== conversationSignature) {
-    const scroll = $('scroll-area'); const nearBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100;
     $('conversation').replaceChildren(...next.history.filter(message => message.text).map(message => {
-      const item = element('article', 'message'); item.append(element('div', 'message-role', message.role === 'user' ? 'You' : '✦ ' + (next.agentName || 'Margin')));
+      // Older sessions saved a provider in author. The role identifies the
+      // speaker across model changes, including for those restored replies.
+      const item = element('article', 'message');
+      const user = message.role === 'user';
+      item.append(element('div', user ? 'message-role' : 'message-role assistant', user ? 'You' : assistantName));
       const body = element('div', 'message-body'); markdown(body, message.text); item.append(body); return item;
     }));
-    conversationSignature = signature; if (nearBottom && next.history.length) scroll.scrollTop = scroll.scrollHeight;
+    conversationSignature = signature;
   }
   visible('busy', !!next.busy); text('busy-text', next.busy);
   text('run-label', next.running ? 'Stop run' : 'Run file');
   $('run').title = next.running ? 'Stop run' : 'Run current file (⌘R)';
-  text('model-label', next.connection.subscription ? claude ? (models.find(m => m.id === next.model)?.name || next.model) : next.model + ' · Codex'
-    : next.connection.issue === 'unavailable' ? 'Reconnect tutor'
-    : claude ? 'Connect Claude' : next.connection.ready ? 'Sign in with ChatGPT' : 'Connect ChatGPT');
-  $('model-label').dataset.command = next.connection.subscription ? 'settings' : 'login';
-  $('model-label').title = next.connection.message;
+  text('model-label', next.connection.subscription ? 'Model' : 'Choose model');
   visible('model-label', !next.settings);
   renderTyping(next.feedback);
+  if (followChat) scroll.scrollTop = scroll.scrollHeight;
 }
 document.addEventListener('click', event => { const target = event.target.closest('[data-command]'); if (target && !target.disabled) send(target.dataset.command); });
 $('live').onclick = () => send('live');
@@ -261,7 +265,13 @@ $('ask-form').onsubmit = event => {
   event.preventDefault();
   const question = $('ask-input').value.trim();
   if (!question || state.busy) return;
-  if (!state.connection?.subscription) { send('login'); return; }
+  if (!state.connection?.subscription) { send('chooseTutor'); return; }
+  if (!chatMode && state.guideUnavailable) {
+    text('error', state.guideUnavailable);
+    visible('error', true);
+    $('error').scrollIntoView({ block: 'nearest' });
+    return;
+  }
   $('ask-input').value = '';
   toolsOpen = false;
   send(chatMode ? 'chat' : 'ask', question);

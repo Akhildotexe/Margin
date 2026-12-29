@@ -7,7 +7,7 @@ export async function exerciseSidebars({ p, mode, until, snap, size }) {
     }
   }, 'Tutor');
   const el = selector => tutor.locator(selector);
-  await el('#model-label').filter({ hasText: 'Sign in with ChatGPT' }).waitFor();
+  await el('#model-label').filter({ hasText: 'Choose model' }).waitFor();
   await snap('tutor', '.part.auxiliarybar');
   await snap('files', '.part.sidebar');
   if (mode === 'sides-before') return;
@@ -22,6 +22,11 @@ export async function exerciseSidebars({ p, mode, until, snap, size }) {
   await el('#chat-mode').click();
   assert.equal(await el('#ask-input').inputValue(), draft);
   await el('#ask-input').press('Enter');
+  const choices = p.locator('.quick-input-widget .monaco-list-row');
+  await choices.filter({ hasText: 'Claude Code' }).first().waitFor();
+  assert.match(await choices.first().innerText(), /Codex[\s\S]*Sign in with ChatGPT/);
+  assert.equal(await choices.filter({ hasText: 'Selected ·' }).count(), 0);
+  await choices.filter({ hasText: 'Codex' }).first().click();
   const account = p.locator('dialog.margin-signin');
   await account.getByRole('button', { name: 'Continue with ChatGPT' }).waitFor();
   await snap('signin', 'dialog.margin-signin');
@@ -50,7 +55,9 @@ export async function exerciseSidebars({ p, mode, until, snap, size }) {
   // Settle on the test viewport before measuring and dragging the actual divider.
   await p.bringToFront();
   await size(1440, 900);
-  const edge = await p.locator('.part.auxiliarybar').boundingBox();
+  const right = await p.locator('.part.auxiliarybar').boundingBox();
+  const editor = await p.locator('.part.editor').first().boundingBox();
+  const edge = { ...right, x: (editor.x + editor.width + right.x) / 2 };
   assert.ok(await p.evaluate(({x,y}) => document.elementFromPoint(x, y + 180)?.matches('.monaco-sash.vertical'), edge));
   await p.mouse.move(edge.x, edge.y + 180);
   await p.mouse.down();

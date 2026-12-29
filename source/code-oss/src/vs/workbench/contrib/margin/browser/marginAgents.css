@@ -13,14 +13,24 @@
 }
 .monaco-workbench .margin-agents {
 	position: absolute; z-index: 2540; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; outline: none;
-	width: min(404px, calc(100vw - 18px)); padding: 14px; border-radius: 26px; box-shadow: var(--mx-shadow);
+	width: min(420px, calc(100vw - 18px)); padding: 14px; border-radius: 26px; box-shadow: var(--mx-shadow);
 	border: 1px solid var(--vscode-contrastBorder, var(--mx-edge)); scrollbar-width: thin;
 }
 .margin-agents :is(.ma-header, .ma-sub, .ma-top, .ma-links, .ma-row, .ma-direction, .ma-active) { display: flex; align-items: center; gap: 8px; }
 .margin-agents .ma-header { padding: 0 2px 0 8px; gap: 0; }
-.margin-agents h2 { margin-right: auto; font-size: 20px; }
+.margin-agents h2 { margin-right: 10px; font-size: 20px; }
+.margin-agents .ma-environment { display: inline-flex; align-items: center; gap: 5px; margin-right: auto; font-size: 12px; color: var(--mx-muted); }
+.margin-agents .ma-environment .codicon { font-size: 14px; }
+.margin-agents .ma-filter { position: relative; }
+.margin-agents .ma-filter select {
+	appearance: none; color: var(--mx-ink); background: var(--mx-tint); border: 0; border-radius: 18px;
+	height: 34px; font: inherit; font-weight: 520; padding: 0 30px 0 13px; cursor: pointer;
+}
+.margin-agents .ma-filter select:hover { background: var(--mx-edge); }
+.margin-agents .ma-filter select:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.margin-agents .ma-filter .codicon { position: absolute; right: 9px; top: 9px; pointer-events: none; }
 .margin-agents button.ma-icon { min-height: 32px; padding: 0; width: 32px; color: var(--mx-muted); }
-.margin-agents .ma-sub { margin: 8px 6px 13px 8px; justify-content: space-between; font-size: 13px; color: var(--mx-muted); }
+.margin-agents .ma-sub { margin: 13px 2px 15px; flex-wrap: wrap; justify-content: space-between; font-size: 13px; color: var(--mx-muted); }
 .margin-agents .ma-direction { padding: 3px; background: var(--mx-tint); border-radius: 30px; gap: 2px; }
 .margin-agents .ma-direction button { min-height: 28px; padding: 4px 12px; font-size: 12.5px; }
 .margin-agents .ma-direction [aria-pressed=true] { background: var(--mx-panel); color: var(--mx-ink); box-shadow: 0 1px 5px #03071a20; }
@@ -29,11 +39,19 @@
 	background: color-mix(in srgb, var(--mx-ink) 3%, transparent); border: 1px solid var(--mx-edge);
 	border-radius: 19px; padding: 14px 15px 10px;
 }
-.margin-agents .ma-agent.claude { --provider: color-mix(in srgb, #ff9258 70%, var(--mx-ink)); margin-top: 9px; }
-.margin-agents .ma-agent.selected { border-color: color-mix(in srgb, var(--provider) 38%, transparent); background: color-mix(in srgb, var(--provider) 5%, transparent); }
+.margin-agents .ma-agent.claude { --provider: color-mix(in srgb, #ff9258 70%, var(--mx-ink)); }
+.margin-agents .ma-agent + .ma-agent { margin-top: 10px; }
 .margin-agents .ma-top { gap: 10px; }
 .margin-agents .ma-mark { background: color-mix(in srgb, var(--provider) 15%, transparent); color: var(--provider); flex: none; display: grid; place-items: center; border-radius: 14px; width: 40px; height: 40px; }
-.monaco-workbench .margin-agents .ma-mark .codicon { font-size: 20px; }
+.monaco-workbench .margin-agents .ma-mark .codicon { font-size: 25px; color: inherit; }
+.margin-agents .ma-mark.ma-codex, .margin-agents .claude .ma-mark {
+	border-radius: 12px;
+	box-shadow: inset 0 0 0 1px #241d4012, 0 2px 5px #080f271a;
+}
+/* Account for the transparent macOS icon padding inside the tile. */
+.margin-agents .ma-mark.ma-codex { background: #fff url('./media/margin-codex.png') center / 130% no-repeat; }
+.margin-agents .claude .ma-mark { background: #fff3e9; color: #dc5a24; }
+.monaco-workbench .margin-agents .ma-mark .codicon-claude { font-size: 28px; }
 .margin-agents .ma-detail { flex: 1; min-width: 0; }
 .margin-agents .ma-detail h3 { font-size: 16px; font-weight: 610; letter-spacing: -.25px; line-height: 1.35; }
 .margin-agents .ma-detail p { font-size: 12.5px; color: var(--mx-muted); overflow-wrap: anywhere; }
@@ -60,11 +78,6 @@
 .margin-agents .ma-track div { height: 100%; border-radius: inherit; background: var(--provider); }
 .margin-agents .ma-low div { background: var(--vscode-editorWarning-foreground); }
 .margin-agents .ma-update { font-size: 11.5px; color: var(--mx-muted); margin-top: 9px; overflow-wrap: anywhere; }
-.margin-agents .ma-live { width: 100%; margin-top: 6px; padding: 6px 9px; font-size: 13px; justify-content: space-between; }
-.margin-agents .ma-switch { width: 33px; height: 19px; background: color-mix(in srgb, var(--mx-ink) 25%, transparent); border-radius: 99px; padding: 3px; }
-.margin-agents .ma-switch::before { content: ''; display: block; width: 13px; height: 13px; background: white; border-radius: inherit; }
-.margin-agents [aria-checked=true] .ma-switch { background: var(--margin-buddy); }
-.margin-agents [aria-checked=true] .ma-switch::before { transform: translateX(14px); }
 .monaco-workbench:not(.monaco-reduce-motion) .margin-agents { animation: margin-agents-open 220ms var(--margin-spring); }
 .monaco-workbench:not(.monaco-reduce-motion) .ma-spinning .codicon { animation: margin-agents-spin 1s linear infinite; }
 @keyframes margin-agents-open { from { opacity: .1; transform: scale(.965) translateY(-4px); } }
@@ -72,6 +85,38 @@
 @media (max-width: 385px) {
 	.monaco-workbench .margin-agents { padding: 10px; }
 	.margin-agents .ma-agent { padding-inline: 12px; }
-	.margin-agents .ma-mark { display: none; }
+	.margin-agents .ma-mark { width: 34px; height: 34px; border-radius: 12px; }
+	.margin-agents .ma-top { flex-wrap: wrap; }
+	.margin-agents .ma-detail { min-width: 95px; }
 	.margin-agents .ma-sub { flex-wrap: wrap; }
 }
+
+.margin-agents .ma-header { flex-wrap: wrap; }
+.margin-agents .ma-manage { color: var(--mx-accent); background: var(--mx-focus); gap: 4px; font-weight: 560; font-size: 12.5px; min-height: 32px; margin-right: 5px; padding: 4px 10px; }
+.margin-agents .ma-provider { padding-block: 11px; }
+.margin-agents .ma-provider .ma-top button { gap: 4px; }
+.margin-agents .ma-help { margin-bottom: 15px; }
+.margin-agents .ma-agent:is(.gemini, .antigravity) { --provider: color-mix(in srgb, #478aff 65%, var(--mx-ink)); }
+.margin-agents .ma-agent.opencode { --provider: var(--mx-ink); }
+.margin-agents .ma-agent.copilot { --provider: color-mix(in srgb, #a67bfa 70%, var(--mx-ink)); }
+.margin-agents .ma-choices { display: grid; grid-template-columns: 1.3fr .85fr 1.15fr; gap: 7px; margin-bottom: 14px; }
+.margin-agents .ma-choices button {
+	display: flex; flex-direction: column; min-width: 0; gap: 4px; padding: 13px 3px;
+	border: 1px solid var(--mx-edge); border-radius: 17px; background: var(--mx-focus); color: var(--mx-ink); font-size: 13px; font-weight: 600;
+}
+.margin-agents .ma-choices button:hover { border-color: var(--mx-accent); background: var(--mx-tint); }
+.margin-agents .ma-choices small { font-size: 11px; font-weight: 450; color: var(--mx-muted); white-space: normal; }
+.monaco-workbench .margin-agents .ma-choices .codicon { font-size: 21px; margin-bottom: 3px; color: var(--mx-accent); }
+.margin-agents .ma-choices button:nth-child(2) .codicon { color: #af88ec; }
+.margin-agents .ma-agent.custom { --provider: #22ae94; }
+.margin-agents .ma-detail h3 { overflow-wrap: anywhere; }
+.margin-agents .ma-filter select { max-width: 155px; text-overflow: ellipsis; }
+.margin-agents button.ma-tutor {
+	display: flex; width: 100%; margin: 14px 0 0; gap: 8px; padding: 9px 13px;
+	color: var(--mx-accent); background: var(--mx-focus); border-radius: 15px; font-size: 13px;
+}
+.margin-agents .ma-tutor strong {
+	flex: 1; font-weight: 590; text-align: right; color: var(--mx-ink);
+	overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.margin-agents .ma-tutor:hover { background: var(--mx-edge); }

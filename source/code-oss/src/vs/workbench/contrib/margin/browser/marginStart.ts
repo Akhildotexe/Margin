@@ -7,6 +7,8 @@ import { $, addDisposableListener, append, getWindow } from '../../../../base/br
 import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
+import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
+import { projectIdeas } from './marginIdeas.js';
 import { MarginConnection } from './marginWelcome.js';
 import { prepare, layout } from './pretext/pretext.js';
 import './marginSurface.css';
@@ -26,7 +28,7 @@ export class MarginStart extends Disposable {
 	private readonly description = $('p#ms-description');
 	private readonly idea = $<HTMLTextAreaElement>('textarea', {
 		rows: 2, maxlength: 4000, 'aria-label': localize('start.idea', "What would you like to learn or build?"),
-		placeholder: localize('start.placeholder', "I want to learn Python by making a game…")
+		placeholder: localize('start.placeholder', "Describe an app, game or website you want to build…")
 	});
 	private readonly name = $<HTMLInputElement>('input#ms-name', { maxlength: 80, spellcheck: 'false', autocomplete: 'off' });
 	private readonly language = $<HTMLSelectElement>('select#ms-language');
@@ -42,15 +44,16 @@ export class MarginStart extends Disposable {
 	private style: 'tutor' | 'build' = 'tutor';
 	private busy = false;
 	private created = false;
+	private selectedTutor?: { label: string; token: string };
 	private readonly title = localize('start.title', "What do you want to work on today?");
 
-	constructor(host: HTMLElement, private readonly commands: ICommandService, dismiss: () => void) {
+	constructor(host: HTMLElement, private readonly commands: ICommandService, storage: IStorageService, dismiss: () => void) {
 		super();
 		const previous = host.ownerDocument.activeElement;
 		const header = append(this.root, $('div.ms-header'));
 		append(header, $('div.ms-brand', {}, $('span.margin-icon.margin-icon-dart'), $('strong', {}, 'Margin')));
-		this.button(header, 'ms-agents', 'dashboard', localize('start.agents', "Agents & usage"), () => this.run('margin.agents'));
-		this.account = this.button(header, 'ms-account', 'account', localize('start.connect', "Connect ChatGPT"), () => this.run('margin.connect'));
+		this.button(header, 'ms-agents', 'dashboard', localize('start.agents', "Usage"), () => this.run('margin.agents'));
+		this.account = this.button(header, 'ms-account', 'sparkle', localize('start.model', "Choose model"), () => void this.chooseModel());
 		this.button(header, 'ms-close', 'arrow-right', localize('start.editor', "Open editor"), dismiss);
 
 		const main = append(this.root, $('div.ms-main'));
@@ -77,8 +80,11 @@ export class MarginStart extends Disposable {
 			this.style = style;
 			tutor.setAttribute('aria-pressed', String(style === 'tutor'));
 			build.setAttribute('aria-pressed', String(style === 'build'));
-			this.description.textContent = style === 'tutor' ? localize('start.lesson', "Learn step by step") : localize('start.starter', "Start with a working example");
+			this.description.textContent = style === 'tutor' ? localize('start.lesson', "Write the code with hints from Margo") : localize('start.starter', "Start with code you can run and edit");
 		};
+		tutor.title = localize('start.tutorTip', "Practice one step at a time with hints.");
+		build.title = localize('start.buildTip', "Run a working starter project and customize it.");
+		this.description.setAttribute('aria-live', 'polite');
 		choose('tutor');
 		append(actions, this.description);
 		this.proceed = this.button(actions, 'ms-next mx-primary', 'arrow-up', localize('start.next', "Continue"), () => void this.plan());
@@ -87,14 +93,37 @@ export class MarginStart extends Disposable {
 		this._register(addDisposableListener(this.idea, 'keydown', e => {
 			if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void this.plan(); }
 		}));
-		const suggestions = append(this.compose, $('div.ms-suggestions'));
-		const suggest = (icon: string, label: string, sentence: string, mode: 'tutor' | 'build') =>
-			this.button(suggestions, 'ms-example', icon, label, () => {
-				choose(mode); this.idea.value = sentence; this.proceed.disabled = false; this.idea.focus();
+		const suggestions = append(this.compose, $('div.ms-suggestions', { role: 'group', 'aria-label': localize('start.suggestions', "Project ideas") }));
+		const key = 'margin.start.ideaTurn';
+		let ideas: ReturnType<typeof projectIdeas>;
+		const examples = ['globe', 'game', 'dashboard'].map((icon, i) =>
+			this.button(suggestions, 'ms-example', icon, '', () => {
+				choose('build');
+				this.idea.value = ideas[i].prompt;
+				this.proceed.disabled = false;
+				this.idea.focus();
+			}));
+		const more = this.button(suggestions, 'ms-more mx-quiet', 'refresh', localize('start.more', "More ideas"), () => rotate(true));
+		more.title = localize('start.rotate', "Show three new project ideas");
+		const announce = append(this.compose, $('div.ms-announcement', { role: 'status', 'aria-atomic': 'true' }));
+		const rotate = (animate: boolean) => {
+			const saved = storage.getNumber(key, StorageScope.PROFILE, 0);
+			const turn = Number.isSafeInteger(saved) && saved >= 0 ? saved : 0;
+			ideas = projectIdeas(turn);
+			storage.store(key, turn + 1, StorageScope.PROFILE, StorageTarget.MACHINE);
+			examples.forEach((button, i) => {
+				const { label, prompt } = ideas[i];
+				button.querySelector('.ms-label')!.textContent = label;
+				button.setAttribute('aria-label', label);
+				button.title = prompt;
+				if (animate && !host.classList.contains('monaco-reduce-motion') && !win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+					button.animate([{ opacity: .25, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }],
+						{ duration: 200, delay: i * 35, easing: 'ease-out', fill: 'backwards' });
+				}
 			});
-		suggest('book', localize('start.python', "Learn Python"), localize('start.pyIdea', "I want to learn Python from scratch."), 'tutor');
-		suggest('symbol-array', localize('start.game', "Build tic-tac-toe"), localize('start.gameIdea', "I want to build a tic-tac-toe game for two players."), 'build');
-		suggest('globe', localize('start.website', "Make a website"), localize('start.webIdea', "I want to make my first personal website."), 'build');
+			if (animate) { announce.textContent = ideas.map(idea => idea.label).join(', '); }
+		};
+		rotate(false);
 		const existing = append(this.compose, $('div.ms-existing'));
 		this.button(existing, 'mx-quiet', 'folder-opened', localize('start.open', "Open folder"), () => this.run('workbench.action.files.openFolder'));
 		this.button(existing, 'mx-quiet', 'history', localize('start.recent', "Recent projects"), () => this.run('workbench.action.openRecent'));
@@ -170,17 +199,23 @@ export class MarginStart extends Disposable {
 		void this.commands.executeCommand(id).catch(() => { this.error.textContent = localize('start.actionError', "That didn’t open. Try again in a moment."); });
 	}
 
-	setConnection(state: MarginConnection, claude = false): void {
-		const agents = this.root.querySelector<HTMLButtonElement>('.ms-agents');
-		if (agents) {
-			const usage = claude ? localize('start.claude', "Claude · Agents & usage") : localize('start.agents', "Agents & usage");
-			agents.lastElementChild!.textContent = usage; agents.setAttribute('aria-label', usage);
-		}
-		this.account.hidden = claude;
-		const label = state.subscription ? localize('start.linked', "ChatGPT connected") : localize('start.connect', "Connect ChatGPT");
+	private async chooseModel(): Promise<void> {
+		try {
+			const selection = await this.commands.executeCommand<{ label: string; token: string } | undefined>('margin.chooseProjectTutor');
+			if (selection) {
+				this.selectedTutor = selection;
+				this.setConnection({});
+			}
+		} catch { this.error.textContent = localize('start.selectError', "Couldn’t open the model picker. Try again."); }
+	}
+
+	setConnection(state: MarginConnection): void {
+		const connected = !!this.selectedTutor || !!state.subscription || !!state.tutorLabel;
+		const label = connected ? 'Margo' : localize('start.model', "Choose model");
+		this.account.title = localize('start.changeModel', "Choose Margo’s model for the new project");
 		this.account.lastElementChild!.textContent = label;
-		this.account.setAttribute('aria-label', label);
-		this.account.classList.toggle('linked', !!state.subscription);
+		this.account.setAttribute('aria-label', connected ? this.account.title : label);
+		this.account.classList.toggle('linked', connected);
 	}
 
 	private setBusy(busy: boolean): void {
@@ -243,7 +278,7 @@ export class MarginStart extends Disposable {
 		this.setBusy(true); this.error.textContent = '';
 		this.create.lastElementChild!.textContent = localize('start.opening', "Opening…");
 		try {
-			const result = await this.commands.executeCommand<Creation>('margin.createProject', this.draft.id, this.name.value);
+			const result = await this.commands.executeCommand<Creation>('margin.createProject', this.draft.id, this.name.value, this.selectedTutor?.token);
 			this.created = !!result?.created;
 			if (result?.error) { this.error.textContent = result.error; }
 			else if (this.created) {

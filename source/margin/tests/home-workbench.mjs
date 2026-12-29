@@ -66,6 +66,7 @@ export async function exerciseHome({ p, mode, until, snap, size, press, tmp, fil
     await page.waitFor();
     assert.equal(await page.evaluate(el => el.contains(document.elementFromPoint(10, innerHeight / 2))), true);
     await snap('fresh');
+    const first = await page.locator('.ms-example').allTextContents();
     assert.ok(await page.locator('textarea').evaluate(el => el.ownerDocument.activeElement === el), 'start ready to type');
     await p.keyboard.type('My new Python project');
     assert.equal(await page.locator('textarea').inputValue(), 'My new Python project');
@@ -74,7 +75,9 @@ export async function exerciseHome({ p, mode, until, snap, size, press, tmp, fil
     assert.equal(await p.locator('.tab.active').count(), 0);
     await command('Margin: New Project');
     await page.waitFor();
-    await button(page, 'Learn Python').click();
+    const second = await page.locator('.ms-example').allTextContents();
+    assert.equal(new Set([...first, ...second]).size, 6);
+    await page.locator('textarea').fill('I want to learn Python from scratch.');
     await button(page, 'Continue').click();
     const destination = page.locator('.ms-path');
     await destination.waitFor();
@@ -117,7 +120,8 @@ export async function exerciseHome({ p, mode, until, snap, size, press, tmp, fil
     assert.equal(await page.evaluate(el => el.contains(document.elementFromPoint(10, innerHeight / 2))), true);
     await snap('start');
     assert.ok(await button(page, 'Continue').isDisabled());
-    await button(page, 'Connect ChatGPT').click();
+    await button(page, 'Choose model').click();
+    await p.locator('.quick-input-widget .monaco-list-row').filter({hasText:'Codex'}).first().click();
     const login = p.locator('dialog.margin-signin');
     await login.getByText('Continue with ChatGPT').waitFor();
     await snap('start-account', 'dialog.margin-signin');
@@ -129,19 +133,38 @@ export async function exerciseHome({ p, mode, until, snap, size, press, tmp, fil
     await press('Escape');
     await page.waitFor();
     if (mode === 'home') {
-      await button(page, 'Make a website').click();
+      const chips = page.locator('.ms-example');
+      const first = await chips.allTextContents();
+      assert.equal(first.length, 3);
+      await idea.fill('Save this draft');
+      await button(page, 'More ideas').click();
+      const second = await chips.allTextContents();
+      assert.equal(new Set([...first, ...second]).size, 6);
+      assert.equal(await idea.inputValue(), 'Save this draft');
+      await chips.first().click();
+      const website = (await chips.first().innerText()).trim().toLowerCase().replaceAll(' ', '-');
       await press('Enter');
       await entry.waitFor();
-      assert.equal(await entry.inputValue(), 'my-website');
+      assert.equal(await entry.inputValue(), website);
       assert.equal(await page.locator('#ms-language').inputValue(), 'html');
       assert.equal(await page.locator('.ms-file').innerText(), 'Starts with index.html');
       await button(page, 'Back').click();
       assert.match(await idea.inputValue(), /website/);
-      await button(page, 'Build tic-tac-toe').click();
+      assert.deepEqual(await chips.allTextContents(), second);
+      await chips.nth(1).click();
+      assert.match(await idea.inputValue(), /browser/);
+      await button(page, 'Continue').click();
+      await entry.waitFor();
+      assert.equal(await page.locator('#ms-language').inputValue(), 'html');
+      await button(page, 'Back').click();
+      await chips.last().click();
+      assert.match(await idea.inputValue(), /web app/);
+      await snap('rotated-app');
+      await idea.fill('Build a two-player tic-tac-toe game in Python.');
       assert.equal(await button(page, 'Build').getAttribute('aria-pressed'), 'true');
       await snap('idea');
     } else {
-      await button(page, 'Learn Python').click();
+      await idea.fill('I want to learn Python from scratch.');
       assert.equal(await button(page, 'Tutor').getAttribute('aria-pressed'), 'true');
     }
     const goal = await idea.inputValue();
@@ -203,7 +226,12 @@ export async function exerciseHome({ p, mode, until, snap, size, press, tmp, fil
     assert.match(sample, mode === 'home' ? /player = "X"/ : /Hello/);
     const overlay = p.locator('.webview-overlay-content[data-view-type="margin.tutor"]:visible').first();
     await overlay.waitFor();
-    assert.match(await overlay.evaluate(el => getComputedStyle(el).clipPath), /round/);
+    const corners = await overlay.evaluate(el => {
+      const style = getComputedStyle(el);
+      const pane = getComputedStyle(document.querySelector('.part.auxiliarybar'));
+      return [style.borderBottomLeftRadius, style.borderBottomRightRadius, pane.borderBottomLeftRadius];
+    });
+    assert.ok(parseFloat(corners[0]) > 0 && new Set(corners).size === 1, 'Tutor follows the rounded lower edge of its pane');
     await snap('opened');
     if (mode === 'lesson') {
       await button(coach, 'Review folder').click();

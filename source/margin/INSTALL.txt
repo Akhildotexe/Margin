@@ -1,7 +1,11 @@
-Margin 3.4.0 for Apple Silicon, macOS 14 or later
+Margin 3.5.0 for Apple Silicon, macOS 14 or later
 
-Drag Margin to Applications, then open it. This is a full Code-OSS fork,
-with the Margin tutoring features built in.
+Save your work and quit any open copy of Margin. Drag Margin to Applications,
+eject the disk image and open Margin from Applications. This build is signed
+ad hoc and has not been notarized by Apple. macOS may block it.
+
+Margo is your coding tutor. Start with a local example or choose a model
+for Margo to use. You can change models for each project.
 
 In a new window, describe what you want to make or choose Open folder.
 If you already have a project open, choose File → New Project.
@@ -21,7 +25,10 @@ The examples are local and start without sign-in. Live help can review
 your edits when connected.
 
 Click MCP beside Extensions to see this project’s servers. In a multi-folder
-workspace, choose a folder first. Select a server to see what it does,
+workspace, choose a folder first. Trusted projects also show configurations
+from other tools, plus shared servers available on this Mac. Review an
+entry before adding it. Open a listed subproject to manage it separately.
+Select a server to see what it does,
 reconnect, or uninstall it. Use + Add server for a custom URL or command,
 or choose a listing under Featured or GitHub registry. Review the connection
 before starting it. Local commands run with your account’s permissions.
@@ -53,26 +60,15 @@ to attach a reference. Choose Set a goal to save an assignment, then
 Guide me to start. During a lesson, open Tools for the same actions.
 Under More tools, choose Take a tour or Open Lab 8-2 for a sample.
 
-Select Usage in the toolbar or the agent name above your question.
-Remaining and Used show the same limits from different perspectives.
-Each project remembers its Tutor agent. Each agent has its own chat,
-references and lessons. Switching does not send a message.
+Select Model in the Tutor sidebar or click Margo above your question to
+choose a provider. Usage shows connections, limits and reset times when
+available. Codex uses ChatGPT sign-in. To use Claude Code, install its
+command-line app and choose Connect. You can also choose Pi, a compatible
+local model or a custom provider. Use your own account or model server.
 
-Pi uses your existing Pi ChatGPT login and Codex subscription. If needed,
-select Connect ChatGPT on the start screen or Sign in with ChatGPT in
-Tutor. The sign-in window lets you reopen the browser and retry. Adjust
-cursor following, local hints and the review delay in Tutor Settings. Click Live help to pause automatic help.
+Your chosen provider can receive recent chat, code, diagnostics and attached
+text. Check the destination first. Pause Live help to stop automatic reviews.
+Chat history, lessons and goals are saved on this Mac for each project.
 
-Claude Code opens your installed command-line app in Terminal. Choose Open
-in a trusted project and sign in there. Its temporary status line shares
-plan percentages and reset times when available after a reply. Use /usage
-in the terminal for more detail. Close that terminal to stop sharing.
-
-For Claude in Tutor, choose Connect beside Claude API. Use an Anthropic
-API key, then choose Use Claude. API requests are billed separately from
-your Claude subscription. Automatic reviews start off. The usage panel
-shows the request and token limits returned by the last Claude API reply.
-Use the plug button to disconnect the saved key.
-
-Local builds use ad hoc signing by default. They are not Apple-notarized.
-macOS may block the app. Only install software you trust.
+Node.js is included. To run other languages, install their runtimes separately.
+For help, open the guide at https://github.com/Akhildotexe/Margin

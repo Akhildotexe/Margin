@@ -44,6 +44,7 @@ export class MarginPill extends Disposable {
 
 	constructor(
 		readonly editor: ICodeEditor,
+		footer: HTMLElement,
 		commands: ICommandService,
 		hover: IHoverService,
 		private readonly accessibility: IAccessibilityService,
@@ -52,7 +53,7 @@ export class MarginPill extends Disposable {
 		this.root.type = 'button';
 		this.key.textContent = '⌥⌘J';
 		this.glyph.setAttribute('aria-hidden', 'true');
-		this._register(hover.setupDelayedHover(this.root, { content: localize('margin.pillHover', "Tell Margin what you want to do. It points at the line and shows you what to write.") }));
+		this._register(hover.setupDelayedHover(this.root, { content: localize('margin.pillHover', "Ask Margo for a hint or a step-by-step walkthrough.") }));
 		this._register(addDisposableListener(this.root, EventType.CLICK, () => { void commands.executeCommand('margin.ask'); }));
 		this.note = this._register(new MarginNote(commands, hover, () => editor.focus(), accessibility, () => { this.size = undefined; this.layout(); }));
 		this.pointer = this._register(new MarginPointer(accessibility));
@@ -60,7 +61,8 @@ export class MarginPill extends Disposable {
 		this.widget('margin.typing-marks', this.marks.root);
 		this.widget('margin.typing-note', this.note.root);
 		this.widget('margin.typing-pointer', this.pointer.root);
-		this.widget('margin.companion-pill', this.root);
+		footer.prepend(this.root);
+		this._register(toDisposable(() => this.root.remove()));
 		const inline = InlineCompletionsController.get(editor);
 		if (inline) {
 			this._register(autorun(reader => {
@@ -75,12 +77,11 @@ export class MarginPill extends Disposable {
 		this._register(editor.onDidScrollChange(event => {
 			if (!event.scrollTopChanged && !event.scrollLeftChanged) { return; }
 			if (this.feedback) { this.layout(true); }
-			else { this.pointer.hide(); this.avoidCursor(); }
+			else { this.pointer.hide(); }
 		}));
 		this._register(editor.onDidChangeCursorPosition(event => {
 			if (this.hidden) { return; }
 			if (this.feedback) { this.layout(); return; }
-			this.avoidCursor();
 			if (event.source === 'keyboard' || event.source === 'mouse') { this.followLine(); }
 		}));
 		this._register(editor.onDidChangeModelContent(() => {
@@ -164,35 +165,21 @@ export class MarginPill extends Disposable {
 		this.root.className = 'margin-pill ' + state;
 		this.glyph.textContent = state === 'idle' || state === 'offline' ? '✦' : '';
 		const labels: Record<MarginState, string> = {
-			idle: localize('margin.pill.idle', "Ask Margin"),
+			idle: localize('margin.pill.idle', "Ask Margo"),
 			watching: localize('margin.pill.watching', "Watching"),
 			thinking: localize('margin.pill.thinking', "Thinking…"),
 			paused: localize('margin.pill.paused', "Paused"),
-			offline: localize('margin.pill.offline', "Sign in to ask"),
+			offline: localize('margin.pill.offline', "Choose model"),
 		};
 		this.label.textContent = labels[state];
 		this.key.hidden = state === 'thinking';
-		this.root.setAttribute('aria-label', localize('margin.pill.label', "Ask Margin how to do something (Option Command J). Status: {0}", labels[state]));
+		this.root.setAttribute('aria-label', localize('margin.pill.label', "Ask Margo for help (Option Command J). Status: {0}", labels[state]));
 	}
 
 	private layout(snap = false): void {
-		const info = this.editor.getLayoutInfo();
-		const cramped = info.width - info.contentLeft < 380 || info.height < 120;
 		const showingNote = !this.hidden && this.feedback && this.layoutNote(snap);
 		if (!showingNote) { this.marks.clear(snap || !!this.feedback); }
 		if (!showingNote && this.feedback) { this.note.root.hidden = true; this.pointer.hide(); }
-		this.root.classList.toggle('hidden', !!(this.hidden || cramped || showingNote));
-		if (this.hidden || cramped || showingNote) { return; }
-		const width = this.root.offsetWidth;
-		this.root.style.left = Math.max(info.contentLeft + 8, info.width - info.verticalScrollbarWidth - info.minimap.minimapWidth - width - 12) + 'px';
-		this.root.style.top = '8px';
-		this.avoidCursor();
-	}
-
-	private avoidCursor(): void {
-		if (this.root.classList.contains('hidden')) { return; }
-		const caret = caretRect(this.editor);
-		this.root.classList.toggle('yield', !!caret && caret.y < 40 && caret.y + caret.height > 4 && caret.x + caret.width >= this.root.offsetLeft);
 	}
 
 	private layoutNote(snap: boolean): boolean {

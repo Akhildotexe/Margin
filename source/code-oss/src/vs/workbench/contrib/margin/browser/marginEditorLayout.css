@@ -1,0 +1,45 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.margin-editor-footer {
+	/* The full-width footer follows the grid in normal flow. */
+	box-sizing: border-box;
+	padding: 0 8px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	container-type: inline-size;
+	background: var(--vscode-editor-background);
+	border-top: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+.margin-editor-footer[hidden] { display: none; }
+.margin-editor-footer > .margin-glance,
+.margin-editor-footer > .margin-pill {
+	position: static;
+	min-width: 0;
+	height: 22px;
+	box-sizing: border-box;
+	box-shadow: none;
+	background: none;
+	border: 0;
+	backdrop-filter: none;
+	color: var(--vscode-descriptionForeground);
+}
+.margin-editor-footer > .margin-glance { margin-left: auto; opacity: 1; padding: 0; flex-shrink: 0; }
+.margin-editor-footer > .margin-glance > button { padding-inline: 7px; }
+.margin-editor-footer > .margin-pill { padding-inline: 7px; font-size: 12px; }
+.margin-editor-footer > .margin-pill:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
+.margin-editor-footer .margin-pill-label { overflow: hidden; text-overflow: ellipsis; }
+.margin-editor-footer .margin-pill-glyph { flex: none; }
+@container (max-width: 440px) {
+	.margin-editor-footer .margin-key { display: none; }
+}
+@container (max-width: 345px) {
+	.margin-editor-footer .margin-glance-language { display: none; }
+}
+@container (max-width: 255px) {
+	.margin-editor-footer .margin-pill-label { display: none; }
+	.margin-editor-footer > .margin-glance > button { padding-inline: 4px; }
+}

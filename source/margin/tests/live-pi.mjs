@@ -16,7 +16,7 @@ createInterface({ input: child.stdout }).on('line', line => {
   if (event.type === 'done') pending.get(event.id)?.resolve(event.text);
   if (event.type === 'error') pending.get(event.id)?.reject(new Error(event.message));
 });
-function request(payload) { const id = String(pending.size); return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); child.stdin.write(JSON.stringify({ id, type: 'prompt', model: 'gpt-5.6-sol', effort: 'medium', format: 'guidance', ...payload }) + '\n'); }); }
+function request(payload) { const id = String(pending.size); return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); child.stdin.write(JSON.stringify({ id, type: 'prompt', model: 'gpt-6-astra', effort: 'medium', format: 'guidance', ...payload }) + '\n'); }); }
 try {
   const connection = await status; assert.equal(connection.subscription, true);
   const code = await readFile('margin/samples/main.ts', 'utf8');

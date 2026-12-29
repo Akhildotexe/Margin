@@ -1,6 +1,6 @@
 {
   "name": "margin-ide",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,8 +14,10 @@
     "test:reconnect": "npm run test:typing -- --unresponsive",
     "test:live": "node margin/tests/live-pi.mjs",
     "test:workbench": "./scripts/test-workbench.sh",
+    "test:beta": "for mode in edge identity commands stress gitflow runproject fileops debugger; do node margin/tests/beta-workbench.mjs $mode || exit 1; done",
     "test:typing": "node margin/tests/typing-workbench.mjs",
-    "test:studio": "for mode in market auth recovery folders connections empty restricted guards managed activity slide responsive marks sides navigation; do node margin/tests/studio-workbench.mjs $mode || exit 1; done",
+    "test:studio": "for mode in discovery market auth recovery folders connections empty restricted guards managed activity slide responsive marks sides navigation; do node margin/tests/studio-workbench.mjs $mode || exit 1; done",
+    "test:ideas": "node margin/tests/web-projects.mjs",
     "test:home": "for mode in clean home lesson layout trust trusted notices; do node margin/tests/studio-workbench.mjs $mode || exit 1; done",
     "test:native-folder": "node margin/tests/native-folder-workbench.mjs",
     "test:folders": "for mode in open-folder open-folder-empty open-folder-window open-folder-recovery open-folder-stall; do node margin/tests/studio-workbench.mjs $mode || exit 1; done",

@@ -7,11 +7,12 @@ import { $, addDisposableListener, append, clearNode, getActiveElement, isHTMLEl
 import { RunOnceScheduler } from '../../../../base/common/async.js';
 import { CancellationTokenSource } from '../../../../base/common/cancellation.js';
 import { Disposable, DisposableStore, MutableDisposable, toDisposable } from '../../../../base/common/lifecycle.js';
-import { isEqual } from '../../../../base/common/resources.js';
+import { isEqual, joinPath } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
+import { IFileService } from '../../../../platform/files/common/files.js';
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
 import { McpAccessValue, mcpAccessConfig, mcpGalleryServiceUrlConfig } from '../../../../platform/mcp/common/mcpManagement.js';
 import { IOpenerService } from '../../../../platform/opener/common/opener.js';
@@ -27,6 +28,16 @@ import { marginFeatured } from './marginMcpFeatured.js';
 import { MarginMcpProject, MarginProjectError } from './marginMcpProject.js';
 import { MarginMcpTools } from './marginMcpTools.js';
 import './marginMcp.css';
+
+interface FoundServer {
+	name: string;
+	sources: string[];
+	scope: 'project' | 'mentioned' | 'shared';
+	remote: boolean;
+	launch?: MarginLaunch;
+	disabled: boolean;
+}
+interface Findings { servers: FoundServer[]; children: { name: string; servers: string[] }[]; warnings: string[] }
 
 type Page = 'featured' | 'registry' | 'project';
 const featuredTitle = localize('mcp.featured', "Featured");
@@ -74,6 +85,10 @@ export class MarginMcp extends Disposable {
 	private readonly sources: MarginMcpProject[] = [];
 	private readonly expanded = new Set<string>();
 	private selectInitialPage = true;
+	private scanId = 0;
+	private scanning = false;
+	private findings?: Findings;
+	private readonly rescan = this._register(new RunOnceScheduler(() => this.scan(), 400));
 	private readonly watch = this._register(new DisposableStore());
 	private readonly request = this._register(new MutableDisposable<CancellationTokenSource>());
 	private readonly lookup = this._register(new RunOnceScheduler(() => this.fetch(), 350));
@@ -100,6 +115,7 @@ export class MarginMcp extends Disposable {
 		@IRequestService private readonly requests: IRequestService,
 		@IOpenerService private readonly opener: IOpenerService,
 		@IStorageService private readonly storage: IStorageService,
+		@IFileService private readonly files: IFileService,
 		@IEditorService private readonly editors: IEditorService,
 		@IWorkbenchLayoutService layout: IWorkbenchLayoutService,
 	) {
@@ -130,6 +146,8 @@ export class MarginMcp extends Disposable {
 		append(this.window, this.panel);
 		this._register(addDisposableListener(this.folder, 'change', () => this.choose()));
 		this._register(config.onDidChangeConfiguration(event => {
+			if (event.affectsConfiguration('chat.mcp.discovery.enabled')) { this.choose(); return; }
+			if (event.affectsConfiguration(mcpAccessConfig)) { this.findings = undefined; this.scanId++; this.scanning = false; this.scan(); }
 			if (!event.affectsConfiguration(mcpAccessConfig) && !event.affectsConfiguration(mcpGalleryServiceUrlConfig)) { return; }
 			if (this.page === 'registry' && !this.detail) { this.filter(); }
 		}));
@@ -185,29 +203,73 @@ export class MarginMcp extends Disposable {
 
 	private choose(): void {
 		this.watch.clear();
+		this.rescan.cancel();
+		this.scanId++;
+		this.scanning = false;
+		this.findings = undefined;
 		this.sources.length = 0;
 		this.expanded.clear();
 		const workspace = this.context.getWorkspace();
 		const folder = workspace.folders.find(f => f.uri.toString() === this.folder.value);
 		if (folder) {
-			for (const source of ['folder', 'dot', 'workspace'] as const) {
+			const discovery = this.config.getValue<boolean | Record<string, boolean>>('chat.mcp.discovery.enabled');
+			for (const source of ['folder', 'dot', 'workspace', 'cursor'] as const) {
+				if (source === 'cursor' && discovery !== true && !(typeof discovery === 'object' && discovery?.['cursor-workspace'])) { continue; }
 				if (source === 'workspace' && !workspace.configuration) { continue; }
 				const project = this.watch.add(this.factory.createInstance(MarginMcpProject, folder, source));
 				this.sources.push(project);
-				this.watch.add(project.onChange(() => {
-					this.count.textContent = String(this.total);
-					if (this.selectInitialPage && this.sources.every(p => p.loaded)) {
-						this.selectInitialPage = false;
-						if (!this.total && !this.sources.some(p => p.error) && !this.detail) { this.go('featured'); return; }
-					}
-					if (!this.detail) { this.renderLater.schedule(); }
-				}));
+				this.watch.add(project.onChange(() => this.updateProject()));
 			}
+			const watched = ['.cursor/mcp.json', '.codex/config.toml', '.claude/settings.json', '.claude/settings.local.json', '.gemini/settings.json', '.vscode/settings.json', 'AGENTS.md', 'CLAUDE.md'].map(path => joinPath(folder.uri, path));
+			this.watch.add(this.files.onDidFilesChange(event => {
+				if (watched.some(uri => event.contains(uri))) { this.rescan.schedule(); }
+			}));
+			this.scan();
 		}
 		this.go(folder ? 'project' : 'featured');
 	}
 
-	private get total(): number { return this.sources.reduce((sum, project) => sum + project.configs.size, 0); }
+	private scan(): void {
+		const project = this.sources[0];
+		if (!project || project.restriction || project.folder.uri.scheme !== 'file') { return; }
+		const id = ++this.scanId;
+		this.scanning = true;
+		this.renderLater.schedule();
+		void this.commands.executeCommand<Findings>('margin.discoverProjectMcps', project.folder.uri.toString()).then(result => {
+			if (id === this.scanId && !this._store.isDisposed) { this.findings = result; }
+		}, () => {
+			if (id === this.scanId) {
+				this.findings = { servers: [], children: [], warnings: [localize('mcp.scanFailed', "Couldn’t check other apps. Try scanning again.")] };
+			}
+		}).finally(() => {
+			if (id !== this.scanId || this._store.isDisposed) { return; }
+			this.scanning = false;
+			this.updateProject();
+		});
+	}
+
+	private updateProject(): void {
+		this.count.textContent = String(this.total);
+		if (this.selectInitialPage && this.sources.every(p => p.loaded) && !this.scanning) {
+			this.selectInitialPage = false;
+			if (!this.total && !this.hasSuggestions && !this.sources.some(p => p.error) && !this.detail) { this.go('featured'); return; }
+		}
+		if (!this.detail) { this.renderLater.schedule(); }
+	}
+
+	private get extras(): FoundServer[] {
+		if (!this.findings || this.sources[0]?.restriction) { return []; }
+		const names = new Set(this.sources.flatMap(source => [...source.configs.keys()].map(name => name.toLowerCase())));
+		return this.findings.servers.filter(item => !names.has(item.name.toLowerCase()));
+	}
+
+	private get hasSuggestions(): boolean {
+		return !this.sources[0]?.restriction && !!(this.extras.length || this.findings?.children.length || this.findings?.warnings.length);
+	}
+
+	private get total(): number {
+		return this.sources.reduce((sum, project) => sum + project.configs.size, 0) + this.extras.filter(item => item.scope === 'project').length;
+	}
 
 	override dispose(): void {
 		this.request.value?.cancel();
@@ -340,7 +402,7 @@ export class MarginMcp extends Disposable {
 				status.textContent = localize('mcp.connectionCount', "{0} of {1} connected", connected, this.total);
 			}
 			for (const source of this.sources) {
-				if (!source.configs.size && !source.error && (source.source !== 'folder' || this.total)) { continue; }
+				if (!source.configs.size && !source.error && (source.source !== 'folder' || this.total || this.hasSuggestions)) { continue; }
 				const matched = [...source.configs].filter(([name, config]) => matches(name + ' ' + (listingFor(config)?.title ?? '') + ' ' + (source.server(name)?.serverMetadata.get()?.serverName ?? '')));
 				if (query && !matched.length && !source.error) { continue; }
 				const row = append(this.panel, $('div.mm-explainer'));
@@ -349,7 +411,10 @@ export class MarginMcp extends Disposable {
 				if (source.error) { continue; }
 				for (const [name, config] of matched) { this.projectRow(source, name, config); displayed++; }
 			}
-			if (!this.total && !this.sources.some(p => p.error)) {
+			if (!project.restriction && project.folder.uri.scheme === 'file') {
+				displayed += this.discovered(matches, project);
+			}
+			if (!this.total && !this.hasSuggestions && !this.scanning && !this.sources.some(p => p.error)) {
 				const empty = this.empty('plug', localize('mcp.empty', "Connect your first server"), localize('mcp.emptyText', "Choose a service or add a local command for this project."));
 				this.button(empty, localize('mcp.browse', "Browse featured"), 'arrow-right', () => this.go('featured'), 'mm-secondary');
 			} else if (!displayed && query) { this.noMatch(); }
@@ -388,6 +453,55 @@ export class MarginMcp extends Disposable {
 		if (focusLabel) { this.controls().find(b => this.panel.contains(b) && b.getAttribute('aria-label') === focusLabel)?.focus({ preventScroll: true }); }
 	}
 
+	private discovered(matches: (text: string) => boolean, project: MarginMcpProject): number {
+		const header = append(this.panel, $('div.mm-explainer.mm-scan'));
+		append(header, $('span')).textContent = this.scanning ? localize('mcp.checking', "Checking project and local apps…")
+			: localize('mcp.scanHelp', "Review a server before adding it. Nothing starts during discovery.");
+		this.button(header, localize('mcp.scan', "Scan again"), 'refresh', () => this.scan()).disabled = this.scanning;
+		if (!this.findings) { return 0; }
+		for (const warning of this.findings.warnings) { append(this.panel, $('p.mm-discovery-warning')).textContent = warning; }
+		let displayed = 0;
+		const extras = this.extras.filter(entry => matches([entry.name, ...entry.sources].join(' ')));
+		const group = (label: string) => append(this.panel, $('h3.mm-group')).textContent = label;
+		const show = (entry: FoundServer) => {
+			const name = entry.name;
+			const row = append(this.panel, $('div.mm-server.mm-found'));
+			const line = append(row, $('div.mm-server-line'));
+			const review = () => this.setup({
+				id: entry.sources.join(' · '), name, title: name, launch: entry.launch,
+				description: !entry.launch ? localize('mcp.private', "This configuration needs manual setup. Enter the connection details you want to use. Saved credentials and private arguments stay in the original app.")
+					: localize('mcp.importHelp', "Review the connection for {0}. Adding it saves a separate entry in .vscode/mcp.json. The original settings stay in place.", project.folder.name)
+			}, undefined, entry);
+			const open = this.button(line, localize('mcp.foundReview', "Review {0}", name), '', review, 'mm-server-open mm-icon');
+			logo(open, undefined, entry.remote);
+			const copy = append(open, $('span.mm-copy'));
+			append(copy, $('strong')).textContent = name;
+			append(copy, $('span')).textContent = entry.sources.join(' · ') + (entry.disabled ? localize('mcp.disabledSource', " · Disabled in source") : '');
+			this.button(line, entry.launch ? localize('mcp.importReview', "Review") : localize('mcp.manualSetup', "Set up"), entry.launch ? 'add' : 'settings-gear', review, 'mm-secondary');
+			displayed++;
+		};
+		for (const [scope, label] of [['project', localize('mcp.configured', "Configured in this project")], ['mentioned', localize('mcp.mentioned', "Mentioned in project instructions")]] as const) {
+			const entries = extras.filter(entry => entry.scope === scope);
+			if (entries.length) { group(label); entries.forEach(show); }
+		}
+		const children = this.findings.children.filter(child => matches(child.name + ' ' + child.servers.join(' ')));
+		if (children.length) { group(localize('mcp.children', "Projects in this folder")); }
+		for (const child of children) {
+			const row = append(this.panel, $('div.mm-server.mm-server-line.mm-child'));
+			append(row, glyph('folder'));
+			const copy = append(row, $('div.mm-copy'));
+			append(copy, $('strong')).textContent = child.name;
+			append(copy, $('span')).textContent = child.servers.join(' · ');
+			this.button(row, localize('mcp.openChild', "Open project"), 'arrow-right', () => this.perform(async () => {
+				await this.commands.executeCommand('margin.openMcpChild', project.folder.uri.toString(), child.name);
+			}), 'mm-secondary');
+			displayed++;
+		}
+		const shared = extras.filter(entry => entry.scope === 'shared');
+		if (shared.length) { group(localize('mcp.onMac', "Available on this Mac")); shared.forEach(show); }
+		return displayed;
+	}
+
 	private noMatch(): void {
 		const empty = this.empty('search', localize('mcp.none', "No matches"), localize('mcp.another', "Try another name or add a server with its URL or command."));
 		this.button(empty, localize('mcp.reset', "Clear search"), 'clear-all', () => { this.search.value = ''; this.filter(); this.search.focus(); }, 'mm-secondary');
@@ -424,7 +538,7 @@ export class MarginMcp extends Disposable {
 		return page;
 	}
 
-	private setup(item?: MarginListing, editing?: { name: string; config: unknown; project: MarginMcpProject }): void {
+	private setup(item?: MarginListing, editing?: { name: string; config: unknown; project: MarginMcpProject }, found?: FoundServer): void {
 		const project = editing?.project ?? this.sources[0];
 		const page = this.begin();
 		if (!project) { this.noProject(); return; }
@@ -442,7 +556,7 @@ export class MarginMcp extends Disposable {
 		const docs = item?.docs;
 		if (docs) { this.button(heading, localize('mcp.docs', "Docs"), 'link-external', () => this.opener.open(URI.parse(docs), { openExternal: true, allowCommands: false })); }
 		if (item && !item.brand && item.description) { append(page, $('p')).textContent = item.description; }
-		if (item && !initial) {
+		if (item && !initial && !found) {
 			append(page, $('p')).textContent = localize('mcp.manual', "This listing needs additional setup. Review the publisher’s instructions, then enter the URL or command below.");
 		}
 		const form = append(page, $('div.mm-form'));
@@ -483,14 +597,14 @@ export class MarginMcp extends Disposable {
 		append(tip, glyph('info'));
 		const caption = append(tip, $('span'));
 		const footer = append(page, $('div.mm-actions'));
-		let http = initial?.type !== 'stdio';
+		let http = found ? found.remote : initial?.type !== 'stdio';
 		const choose = (online: boolean) => {
 			http = online;
 			if (!item?.brand) { icon.replaceChildren(glyph(http ? 'globe' : 'terminal')); }
 			urlTab.setAttribute('aria-pressed', String(http));
 			commandTab.setAttribute('aria-pressed', String(!http));
 			remote.host.hidden = !http;
-			authField.hidden = !http || project.source === 'dot';
+			authField.hidden = !http || project.claudeFormat;
 			header.host.hidden = authField.hidden || auth.value !== 'key';
 			executable.host.hidden = args.host.hidden = http;
 			caption.textContent = http
@@ -535,7 +649,7 @@ export class MarginMcp extends Disposable {
 			this.perform(async () => {
 				await project.change(key, editing?.config, launch);
 				const metaKey = this.metaKey(project, key);
-				if (item && !item.brand && item.launch && JSON.stringify(item.launch) === JSON.stringify(launch)) {
+				if (!found && item && !item.brand && item.launch && JSON.stringify(item.launch) === JSON.stringify(launch)) {
 					this.storage.store(metaKey, item, StorageScope.WORKSPACE, StorageTarget.MACHINE);
 				} else { this.storage.remove(metaKey, StorageScope.WORKSPACE); }
 				if (this._store.isDisposed) { return; }

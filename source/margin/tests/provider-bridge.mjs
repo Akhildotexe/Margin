@@ -31,28 +31,17 @@ try {
   assert.equal((await receive('status','startup')).subscription, false);
   send({ id: 'usage', type: 'codex_usage' });
   assert.match((await receive('error','usage')).message, /unavailable/);
-  send({ id: 'bad', type: 'claude_models', apiKey: 'invalid-example' });
-  assert.equal((await receive('error','bad')).issue, 'expired');
-  send({ id: 'models', type: 'claude_models', apiKey });
-  assert.equal((await receive('profile','models')).profile.models[0].id, 'claude-example');
-  const request = { type:'prompt', agent:'claude', apiKey, model:'claude-example', assignment:'Loops', filename:'scores.py',
-    code:'score = 20', references:[{name:'instructions', text:'Learn'}], extra:'do-not-send', language:'python' };
-  for (const [kind, format, output] of [['chat', undefined, 'Hello.'],['guide','guidance','{"steps":[]}'],['complete','complete','score)']]) {
-    send({ ...request, id:kind, kind, format, before:'print(' });
-    assert.equal((await receive('limits', kind)).limits.windows[0].usedPercent, 50);
-    assert.equal((await receive('delta', kind)).text, output);
-    assert.equal((await receive('done', kind)).text, output);
+  for (const request of [
+    { id: 'models', type: 'claude_models', apiKey },
+    { id: 'legacy', type: 'prompt', agent: 'claude' },
+    { id: 'key', type: 'prompt', apiKey },
+  ]) {
+    send(request);
+    assert.match((await receive('error', request.id)).message, /Unsupported tutor provider/);
   }
-  send({ ...request, id:'limit', question:'limited' });
-  await receive('limits', 'limit');
-  assert.equal((await receive('error', 'limit')).issue, 'plan');
-  send({ ...request, id:'delayed', question:'abort' });
-  send({ id: 'stop', type:'abort', target:'delayed' });
-  await receive('aborted','stop');
-  await receive('error','delayed');
   send({id:'status',type:'status'});
   assert.equal((await receive('status','status')).subscription, false);
-  console.log('PASS packaged Claude validation, chat, guidance, inline suggestions, rate limits and abort with no ChatGPT login or external HTTP');
+  console.log('PASS packaged harness rejects API keys and retired providers without sending prompts');
 } finally {
   clearTimeout(timeout);
   child.stdin.end();

@@ -34,6 +34,8 @@ import { MarginGlance } from './marginGlance.js';
 import { MarginVitalsReading } from './marginVitals.js';
 import { IWorkbenchEnvironmentService } from '../../../services/environment/common/environmentService.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
+import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
+import { MarginEditorLayout } from './marginEditorLayout.js';
 import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
 import { registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { isVisibleControl, MarginControlGuide } from './marginControlGuide.js';
@@ -53,6 +55,7 @@ import { MarginStart } from './marginStart.js';
 import { MarginConnection, MarginWelcome } from './marginWelcome.js';
 import './margin.css';
 import './marginShell.css';
+import './marginEditorScroll.css';
 
 const metersKey = 'workbench.margin.showActivityMeters';
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
@@ -91,7 +94,7 @@ const selectors: Record<string, string[]> = {
 	commandCenter: ['.margin-bar-search', '.command-center .command-center-quick-pick', '.command-center-center', '.command-center'],
 	quickInput: ['.quick-input-widget .quick-input-box input', '.quick-input-widget'],
 	manage: ['.margin-bar-settings', '.part.activitybar .action-item[aria-label^="Manage"]', '.action-item[aria-label^="Manage"]'],
-	accounts: ['.part.activitybar .action-item[aria-label^="Accounts"]', '.action-item[aria-label^="Accounts"]'],
+	accounts: ['.margin-bar-agents', '.part.activitybar .action-item[aria-label^="Accounts"]', '.action-item[aria-label^="Accounts"]'],
 	settingsSearch: ['.margin-settings-search input', '.settings-editor .suggest-input-container', '.settings-editor .settings-header-widget'],
 	editorTabs: ['.editor-group-container.active .tabs-container', '.tabs-container'],
 	statusBar: ['.margin-glance', '.part.statusbar'],
@@ -103,6 +106,7 @@ const welcomeDoneKey = 'margin.welcome.done';
 const profileNameKey = 'margin.profile.name';
 
 class MarginWorkbenchContribution extends Disposable {
+	private readonly glance: MarginGlance;
 	static readonly ID = 'workbench.contrib.margin';
 	private readonly annotation = this._register(new MutableDisposable<DisposableStore>());
 	private readonly spotlight = this._register(new MutableDisposable<DisposableStore>());
@@ -120,6 +124,7 @@ class MarginWorkbenchContribution extends Disposable {
 
 	constructor(
 		@IEditorService private readonly editorService: IEditorService,
+		@IEditorGroupsService groups: IEditorGroupsService,
 		@ICommandService private readonly commandService: ICommandService,
 		@IWorkbenchLayoutService private readonly layoutService: IWorkbenchLayoutService,
 		@IHoverService private readonly hoverService: IHoverService,
@@ -167,18 +172,11 @@ class MarginWorkbenchContribution extends Disposable {
 		this._register(CommandsRegistry.registerCommand('margin.internal.getVitals', () => bar.vitals.latest));
 		this._register(CommandsRegistry.registerCommand('margin.internal.runStatus', (_accessor, status: RunStatus) => inbox.runStatus(status)));
 		this._register(CommandsRegistry.registerCommand('margin.agents', () => { settings.clear(); agents.toggle(); }));
-		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.agents', title: localize2('margin.agents', "Margin: Agents & Usage Limits") } }));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.agents', title: localize2('margin.agents', "Margin: Usage") } }));
 		const updateAgents = (state: AgentStatus) => {
-			if (!state?.claude || !state.chatgpt?.connection) { return; }
+			if (!state?.chatgpt?.connection) { return; }
 			agents.update(state);
-			if (agents.activeClaude) {
-				inbox.connection({ ready: state.ready, subscription: state.claude.linked && !state.claude.invalid,
-					issue: !state.ready ? state.chatgpt.connection.issue : state.claude.invalid ? 'expired' : undefined }, true);
-				inbox.tutorIssue(state.claude.problem, true);
-			} else {
-				inbox.connection(state.chatgpt.connection);
-				inbox.tutorIssue(state.chatgpt.connection.tutorIssue);
-			}
+
 		};
 		let agentEvents = false;
 		this._register(CommandsRegistry.registerCommand('margin.internal.agents', (_accessor, state: AgentStatus) => {
@@ -189,13 +187,14 @@ class MarginWorkbenchContribution extends Disposable {
 		}, () => { /* The tutor can reconnect after startup. */ });
 		this._register(CommandsRegistry.registerCommand('margin.notifications', () => inbox.toggle()));
 		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.notifications', title: localize2('margin.inbox', "Margin: Notifications") } }));
-		this._register(new MarginGlance(layoutService, editorService, markerService, languageService, commandService, hoverService));
+		this.glance = this._register(new MarginGlance(layoutService, groups.mainPart, editorService, markerService, languageService, commandService, hoverService));
+		this._register(new MarginEditorLayout(layoutService));
 		this._register(new MarginSpotlight(quickInputService, commandService, layoutService));
 		const start = this._register(new MutableDisposable<MarginStart>());
 		const newProject = () => {
 			if (start.value) { return; }
-			start.value = new MarginStart(layoutService.mainContainer, commandService, () => start.clear());
-			start.value.setConnection(this.connection, agents.activeClaude);
+			start.value = new MarginStart(layoutService.mainContainer, commandService, storageService, () => start.clear());
+			start.value.setConnection(this.connection);
 		};
 		this._register(CommandsRegistry.registerCommand('margin.newProject', newProject));
 		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.newProject', title: localize2('margin.start', "Margin: New Project") } }));
@@ -203,8 +202,9 @@ class MarginWorkbenchContribution extends Disposable {
 		this._register(editorService.onDidActiveEditorChange(() => { if (editorService.activeEditor) { start.clear(); } }));
 		const onConnection = (connection: MarginConnection) => {
 			this.connection = connection && typeof connection === 'object' ? connection : {};
-			if (!agents.activeClaude) { inbox.connection(this.connection); inbox.tutorIssue(this.connection.tutorIssue); }
-			start.value?.setConnection(this.connection, agents.activeClaude);
+			inbox.connection(this.connection.tutorLabel ? { subscription: true } : this.connection);
+			inbox.tutorIssue(this.connection.tutorIssue, this.connection.tutorLabel);
+			start.value?.setConnection(this.connection);
 			this.welcome.value?.setConnection(this.connection);
 			signIn.value?.setConnection(this.connection);
 		};
@@ -235,6 +235,7 @@ class MarginWorkbenchContribution extends Disposable {
 			handler: () => this.hint?.foldAndReturn()
 		}));
 		this._register(CommandsRegistry.registerCommand('margin.internal.annotate', (_accessor, guide: MarginGuidance) => this.annotate(guide)));
+		this._register(CommandsRegistry.registerCommand('margin.internal.flushSession', () => this.storageService.flush()));
 		this._register(CommandsRegistry.registerCommand('margin.internal.clear', () => { this.pill?.setTyping(undefined); this.annotation.clear(); this.spotlight.clear(); }));
 		this._register(CommandsRegistry.registerCommand('margin.internal.typing', (_accessor, feedback: MarginTyping) => this.setTyping(feedback)));
 		this._register(CommandsRegistry.registerCommand('margin.internal.settle', (_accessor, args?: { dismiss?: boolean }) => this.settle(args)));
@@ -349,7 +350,7 @@ class MarginWorkbenchContribution extends Disposable {
 		if (this.pill?.editor === editor) { return; }
 		this.pillStore.clear();
 		const store = new DisposableStore(); this.pillStore.value = store;
-		const pill = store.add(new MarginPill(editor, this.commandService, this.hoverService, this.accessibilityService));
+		const pill = store.add(new MarginPill(editor, this.glance.footer, this.commandService, this.hoverService, this.accessibilityService));
 		this.pill = pill; pill.setStatus(this.status); pill.setHidden(!!this.hint);
 		store.add(toDisposable(() => { if (this.pill === pill) { this.pill = undefined; } }));
 		store.add(editor.onDidChangeModel(() => this.attachPill()));
