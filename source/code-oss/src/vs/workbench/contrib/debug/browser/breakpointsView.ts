@@ -416,7 +416,6 @@ export class BreakpointsView extends ViewPane {
 		const containerModel = this.viewDescriptorService.getViewContainerModel(this.viewDescriptorService.getViewContainerByViewId(this.id)!);
 
 		// Calculate visible row count from tree's content height
-		// Each row is 22px high
 		const rowHeight = NAVIGATION_ROW_HEIGHT;
 
 		this.minimumBodySize = this.orientation === Orientation.VERTICAL ? Math.min(MAX_VISIBLE_BREAKPOINTS * rowHeight, this.tree.contentHeight) : 170;

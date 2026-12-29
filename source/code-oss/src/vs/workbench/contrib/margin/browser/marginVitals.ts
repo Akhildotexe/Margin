@@ -3,9 +3,9 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { $, addDisposableListener, append, clearNode, DisposableResizeObserver, isHTMLElement } from '../../../../base/browser/dom.js';
-import { mainWindow } from '../../../../base/browser/window.js';
-import { Disposable, DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
+import { $, addDisposableListener, append, clearNode } from '../../../../base/browser/dom.js';
+import { MarginPopover } from './marginPopover.js';
+import { Disposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
@@ -27,11 +27,17 @@ export class MarginVitals extends Disposable {
 	private readonly headline = $('strong');
 	private readonly summaryLine = $('span');
 	private readonly samples: ReturnType<typeof resourceShares>[] = [];
-	private readonly showing = this._register(new DisposableStore());
+	private readonly popover: MarginPopover;
+	private reading?: MarginVitalsReading;
+	private sampledAt = 0;
+	get latest(): MarginVitalsReading | undefined {
+		return Date.now() - this.sampledAt < 20_000 ? this.reading : undefined;
+	}
 	private summary = '';
 
-	constructor(private readonly host: HTMLElement, commands: ICommandService, hover: IHoverService) {
+	constructor(host: HTMLElement, commands: ICommandService, hover: IHoverService) {
 		super();
+		this.popover = this._register(new MarginPopover(host, this.root, this.popup));
 		const header = append(this.popup, $('div.margin-activity-header'));
 		const badge = append(header, $('span.margin-activity-badge'));
 		append(badge, $('span.margin-icon.margin-icon-dart'));
@@ -55,62 +61,25 @@ export class MarginVitals extends Disposable {
 			this.meters.set(kind, { node, fill, value, caption, chart });
 		}
 		const open = append(this.popup, $<HTMLButtonElement>('button.margin-activity-explorer', { type: 'button' }));
-		append(open, $('span.codicon.codicon-list-tree'));
+		append(open, $('span.codicon.codicon-pulse'));
 		append(open, $('span')).textContent = localize('activity.processes', "Open Process Explorer");
 		append(open, $('span.codicon.codicon-link-external'));
 		this._register(hover.setupDelayedHover(this.root, () => ({ content: this.summary })));
 		this._register(addDisposableListener(this.root, 'click', () => {
 			hover.hideHover();
-			if (this.popup.isConnected) { this.hide(true); }
-			else { this.show(); }
+			if (this.popup.isConnected) { this.popover.hide(true); }
+			else { this.charts(); this.popover.show(); }
 		}));
-		this._register(addDisposableListener(close, 'click', () => this.hide(true)));
+		this._register(addDisposableListener(close, 'click', () => this.popover.hide(true)));
 		this._register(addDisposableListener(open, 'click', () => {
-			this.hide(true);
+			this.popover.hide(true);
 			commands.executeCommand('workbench.action.openProcessExplorer').then(undefined, () => undefined);
 		}));
-		this._register(addDisposableListener(this.popup, 'keydown', e => {
-			if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); this.hide(true); }
-		}));
-		this._register(toDisposable(() => this.popup.remove()));
 	}
 
 	setVisible(enabled: boolean): void {
 		this.root.style.display = enabled ? '' : 'none';
-		if (!enabled) { this.hide(false); }
-	}
-
-	private hide(focus: boolean): void {
-		this.showing.clear();
-		this.popup.remove();
-		this.root.setAttribute('aria-expanded', 'false');
-		if (focus) { this.root.focus(); }
-	}
-
-	private show(): void {
-		this.root.setAttribute('aria-expanded', 'true');
-		append(this.host, this.popup);
-		this.charts();
-		const position = () => {
-			const anchor = this.root.getBoundingClientRect();
-			const container = this.host.getBoundingClientRect();
-			const center = anchor.left + anchor.width / 2 - container.left;
-			const left = Math.max(8, Math.min(center - this.popup.offsetWidth / 2, container.width - this.popup.offsetWidth - 8));
-			this.popup.style.left = Math.round(left) + 'px';
-			this.popup.style.top = Math.round(anchor.bottom - container.top) + 9 + 'px';
-			this.popup.style.transformOrigin = (center - left) + 'px top';
-		};
-		position();
-		const observer = this.showing.add(new DisposableResizeObserver('MarginVitals', position));
-		this.showing.add(observer.observe(this.host));
-		this.showing.add(observer.observe(this.root));
-		const outside = (e: Event) => {
-			if (isHTMLElement(e.target) && !this.root.contains(e.target) && !this.popup.contains(e.target)) { this.hide(false); }
-		};
-		this.showing.add(addDisposableListener(mainWindow, 'pointerdown', outside, true));
-		this.showing.add(addDisposableListener(mainWindow, 'focusin', outside, true));
-		this.showing.add(addDisposableListener(mainWindow, 'blur', () => this.hide(false)));
-		this.popup.focus({ preventScroll: true });
+		if (!enabled) { this.popover.hide(); }
 	}
 
 	private charts(): void {
@@ -131,6 +100,7 @@ export class MarginVitals extends Disposable {
 	set(reading: MarginVitalsReading): void {
 		if (!reading || typeof reading !== 'object') { return; }
 		const values = resourceShares(reading);
+		this.reading = reading; this.sampledAt = Date.now();
 		const parts: string[] = [];
 		const total = reading.memoryTotal;
 		const hottest = resourceKinds.reduce((a, b) => (values[b] ?? -1) > (values[a] ?? -1) ? b : a);
@@ -153,7 +123,7 @@ export class MarginVitals extends Disposable {
 		this.summary = parts.join('  ·  ');
 		this.root.setAttribute('aria-label', activity + ' · ' + this.summary);
 		this.root.classList.toggle('shown', parts.length > 0);
-		if (!parts.length) { this.hide(false); return; }
+		if (!parts.length) { this.popover.hide(); return; }
 		this.samples.push(values);
 		if (this.samples.length > historyLength) { this.samples.shift(); }
 		this.headline.textContent = (values[hottest] ?? 0) >= .85 ? localize('activity.high', "High {0} use", names[hottest])

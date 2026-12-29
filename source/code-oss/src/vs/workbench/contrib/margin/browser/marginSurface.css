@@ -1,0 +1,85 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Shared controls for project setup, account access, layout editing and the two status panels. */
+.monaco-workbench .margin-surface {
+	--mx-ink: var(--vscode-editor-foreground);
+	--mx-muted: color-mix(in srgb, var(--vscode-descriptionForeground) 78%, var(--mx-ink));
+	--mx-accent: var(--vscode-textLink-foreground);
+	--mx-panel: color-mix(in srgb, var(--vscode-editor-background) 85%, var(--vscode-editorWidget-background));
+	--mx-tint: color-mix(in srgb, var(--mx-ink) 6%, transparent);
+	--mx-edge: color-mix(in srgb, var(--mx-ink) 12%, transparent);
+	--mx-focus: color-mix(in srgb, var(--margin-buddy) 17%, transparent);
+	--mx-shadow: 0 20px 80px #03071a50, 0 4px 16px #03071820;
+	-webkit-app-region: no-drag; box-sizing: border-box;
+	font: 14px/1.5 ui-rounded, 'SF Pro Rounded', var(--vscode-font-family, system-ui);
+	color: var(--mx-ink); background: var(--mx-panel);
+}
+.margin-surface *, .margin-surface *::before, .margin-surface *::after { box-sizing: border-box; }
+.margin-surface [hidden] { display: none !important; }
+.margin-surface :is(h1, h2, h3, p) { margin: 0; }
+.margin-surface h2 { font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -.45px; text-wrap: balance; }
+.margin-surface button, .margin-surface input, .margin-surface textarea { font: inherit; color: inherit; border: 0; margin: 0; background: transparent; }
+.margin-surface button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; font-weight: 500; padding: 6px 13px; border-radius: 99px; cursor: pointer; }
+.margin-surface .codicon { flex-shrink: 0; }
+.margin-surface button:disabled { opacity: .62; cursor: default; }
+.margin-surface button:not(:disabled):hover { background-color: var(--mx-tint); color: var(--mx-ink); }
+.margin-surface :is(button, summary, input, textarea):focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.margin-surface button.mx-primary { color: white; background: var(--margin-buddy); font-weight: 600; min-height: 42px; padding-inline: 20px; }
+.margin-surface button.mx-primary:not(:disabled):hover { color: white; background: color-mix(in srgb, var(--margin-buddy) 90%, white); }
+.margin-surface button.mx-quiet { color: var(--mx-muted); font-size: 13px; }
+.margin-surface .mx-close { position: absolute; top: 14px; right: 14px; padding: 0; width: 34px; min-height: 34px; color: var(--mx-muted); }
+.monaco-workbench dialog.margin-surface {
+	position: fixed; inset: 0; margin: auto; max-width: calc(100vw - 26px); max-height: calc(100dvh - 34px); overflow: auto;
+	border: 1px solid var(--vscode-contrastBorder, var(--mx-edge)); box-shadow: var(--mx-shadow); border-radius: 28px; outline: 0; overscroll-behavior: contain;
+}
+dialog.margin-surface::backdrop { background: #03091b70; backdrop-filter: blur(6px); }
+.margin-signin { width: 406px; padding: 34px clamp(18px, 5vw, 34px) 24px; text-align: center; }
+.monaco-workbench .margin-signin .margin-signin-mark.codicon { display: grid; place-items: center; width: 60px; height: 60px; margin: 0 auto 19px; font-size: 30px; border-radius: 21px; background: var(--mx-focus); color: var(--mx-accent); }
+.monaco-workbench .margin-signin.connected .margin-signin-mark.codicon { color: var(--vscode-testing-iconPassed); background: color-mix(in srgb, currentColor 12%, transparent); }
+.margin-signin p { margin: 12px auto 22px; max-width: 33ch; font-size: 14px; color: var(--mx-muted); text-wrap: pretty; }
+.margin-signin .mx-primary { width: 100%; }
+.margin-signin .mx-quiet { margin-top: 8px; }
+.margin-signin details { border-top: 1px solid var(--mx-edge); padding-top: 10px; margin-top: 10px; font-size: 13px; color: var(--mx-muted); }
+.margin-signin summary { cursor: pointer; padding: 5px; color: var(--mx-accent); }
+.margin-signin label { display: block; margin-top: 8px; text-align: left; }
+.margin-signin input { color: var(--mx-ink); background: var(--mx-tint); width: 100%; padding: 10px 13px; border-radius: 13px; margin: 10px 0; }
+@media (prefers-reduced-motion: no-preference) {
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-surface button { transition: background-color .14s, color .14s, scale .17s var(--margin-spring); }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-surface button:not(:disabled):active { scale: .97; }
+	.monaco-workbench:not(.monaco-reduce-motion) dialog.margin-surface[open] { animation: margin-pop .25s var(--margin-spring) backwards; }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-signin.pending .margin-signin-mark::before { animation: margin-browser-hop 1.8s ease-in-out infinite; }
+}
+@keyframes margin-browser-hop { 0%, 70%, 100% { transform: none; } 85% { transform: translate(3px,-3px); } }
+
+.margin-bar-bell { position: relative; padding-inline: 8px; opacity: .88; }
+.margin-bar-bell[aria-expanded=true] { background: color-mix(in srgb, var(--margin-buddy) 20%, transparent); }
+.margin-inbox-count:not([hidden]) {
+	position: absolute; display: grid; place-items: center; top: -2px; right: -2px; background: var(--margin-buddy);
+	box-shadow: 0 0 0 2px var(--vscode-titleBar-activeBackground); color: #fff; border-radius: 99px; width: 15px; height: 15px; font-size: 10px; font-weight: 650;
+}
+.margin-bar-bell.urgent .margin-inbox-count { background: var(--margin-problem); color: var(--margin-problem-ink); }
+.margin-inbox-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.monaco-workbench .margin-inbox {
+	position: absolute; width: min(360px, 96vw); z-index: 2530; box-shadow: var(--mx-shadow); border-radius: 24px;
+	border: 1px solid var(--vscode-contrastBorder, var(--mx-edge)); padding: 10px; overflow: auto; overscroll-behavior: contain; outline: none;
+}
+.margin-inbox .margin-inbox-header { display: flex; align-items: center; gap: 5px; padding: 2px 0 8px 9px; }
+.margin-inbox-header strong { margin-right: auto; font-size: 16px; }
+.margin-inbox-header button { padding: 4px 8px; }
+.margin-inbox-header .codicon-close { width: 34px; }
+.margin-inbox-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 14px 12px 6px 8px; border-top: 1px solid var(--mx-edge); overflow-wrap: anywhere; }
+.margin-inbox-row > .codicon { color: var(--mx-accent); font-size: 20px; padding-top: 1px; }
+.margin-inbox-row.urgent > .codicon { color: var(--vscode-editorWarning-foreground); }
+.margin-inbox-row strong { font-weight: 600; }
+.margin-inbox-row.unread strong::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 2px 8px; background: var(--mx-accent); border-radius: 100%; }
+.margin-inbox-row p { margin-top: 4px; color: var(--mx-muted); font-size: 13px; white-space: pre-wrap; }
+.margin-inbox-row button { font-size: 13px; color: var(--mx-accent); margin-left: -10px; padding-inline: 10px; }
+.margin-inbox .margin-inbox-all { width: 100%; justify-content: space-between; border-radius: 15px; margin-top: 5px; background: var(--mx-tint); }
+.margin-inbox-empty { text-align: center; padding: 24px 0; }
+.margin-inbox-empty .codicon { color: var(--vscode-testing-iconPassed); font-size: 24px; }
+@media (prefers-reduced-motion: no-preference) {
+	.monaco-workbench:not(.monaco-reduce-motion) :is(.margin-inbox, .margin-inbox-count:not([hidden])) { animation: margin-pop 200ms var(--margin-spring) backwards; }
+}

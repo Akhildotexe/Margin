@@ -1,0 +1,60 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-workbench .margin-process {
+	--mp-line: color-mix(in srgb, var(--vscode-editor-foreground) 10%, transparent);
+	--mp-muted: color-mix(in srgb, var(--vscode-descriptionForeground) 78%, var(--vscode-editor-foreground));
+	--mp-tint: color-mix(in srgb, var(--vscode-editor-foreground) 5%, transparent);
+	color: var(--vscode-editor-foreground); font-size: 14px; container-type: inline-size;
+}
+.margin-process [hidden] { display: none !important; }
+.margin-process-toolbar, .margin-process-title, .margin-process-modes, .margin-process-main h2,
+.margin-process-gauge > div:first-child, .margin-process-line > div { display: flex; align-items: center; gap: 9px; }
+.margin-process-toolbar { height: 58px; padding-inline: 22px; justify-content: space-between; border-bottom: 1px solid var(--mp-line); box-sizing: border-box; }
+.margin-process-title { font-size: 15px; font-weight: 600; }
+.margin-process-title > .codicon { color: var(--vscode-textLink-foreground); font-size: 20px; }
+.margin-process-modes { padding: 3px; background-color: var(--mp-tint); border-radius: 99px; gap: 2px; }
+.margin-process-modes button { background: transparent; border: none; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 500; padding: 7px 14px; color: var(--mp-muted); cursor: pointer; }
+.margin-process-modes button:hover { color: inherit; }
+.margin-process-modes button[aria-pressed=true] { color: var(--vscode-textLink-foreground); background: color-mix(in srgb, var(--margin-buddy,#2f6df6) 18%, transparent); }
+.margin-process-summary { height: calc(100% - 58px); overflow: auto; overscroll-behavior: contain; }
+.margin-process-main { padding: 22px 26px; max-width: 850px; margin: auto; font-variant-numeric: tabular-nums; }
+.margin-process-main h2 { justify-content: space-between; align-items: baseline; flex-wrap: wrap; font-weight: 400; font-size: 13px; margin: 0 0 14px; color: var(--mp-muted); }
+.margin-process-main h2 strong { font-size: 20px; letter-spacing: -.4px; color: var(--vscode-editor-foreground); }
+.margin-process-gauges { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); border-radius: 22px; background: var(--mp-tint); padding: 18px 2px; }
+.margin-process-gauge { padding-inline: 20px; }
+.margin-process-gauge + .margin-process-gauge { border-left: 1px solid var(--mp-line); }
+.margin-process-gauge > div:first-child { justify-content: space-between; font-weight: 550; }
+.margin-process-gauge strong { font-size: 22px; font-weight: 550; letter-spacing: -.6px; }
+.margin-process-gauge > span, .margin-process-fallback { color: var(--mp-muted); font-size: 12px; }
+.margin-process-track { height: 7px; margin: 10px 0 8px; border-radius: 10px; overflow: hidden; background: var(--mp-line); }
+.margin-process-track span { display: block; height: 100%; border-radius: inherit; background: var(--vscode-testing-iconPassed); }
+.margin-process-track span[data-level=busy] { background: var(--margin-problem, #f6b13c); }
+.margin-process-track span[data-level=high] { background: var(--vscode-editorError-foreground); }
+.margin-process-line { display: grid; grid-template-columns: minmax(0,1fr) 14% 20%; gap: 10px; text-align: right; border-bottom: 1px solid var(--mp-line); align-items: center; min-height: 37px; padding: 0 6px; }
+.margin-process-line:last-of-type { border-bottom: 0; }
+.margin-process-line.labels { font-size: 13px; margin-top: 14px; color: var(--mp-muted); }
+.margin-process-line strong { font-size: 15px; color: var(--vscode-editor-foreground); }
+.margin-process-line > :first-child { text-align: left; }
+.margin-process-line .codicon { color: var(--mp-muted); }
+.margin-process-tree .monaco-list-row { clip-path: inset(0 5px round 7px); }
+@container (max-width: 615px) {
+	.margin-process-main { padding: 16px; }
+	.margin-process-gauge { padding-inline: 12px; }
+	.margin-process-gauge strong { font-size: 18px; }
+}
+@container (max-width: 482px) {
+	.margin-process-title { display: none; }
+	.margin-process-toolbar { justify-content: center; padding-inline: 4px; }
+	.margin-process-gauges { grid-template-columns: 1fr; padding: 9px; }
+	.margin-process-gauge + .margin-process-gauge { border: 0; }
+	.margin-process-gauge { padding-block: 8px; }
+	.margin-process-track { margin: 5px 0; }
+	.margin-process-line { grid-template-columns: minmax(0,1fr) 51px 68px; font-size: 13px; gap: 5px; padding: 5px 0; }
+	.margin-process-line .codicon { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-process-track span { transition: width 430ms ease-out; }
+}

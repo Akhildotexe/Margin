@@ -1,0 +1,133 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* The project screen covers only the workbench. The native picker, dialogs and account window remain available. */
+.monaco-workbench .margin-start {
+	position: absolute; inset: 0; z-index: 2520; display: flex; flex-direction: column; isolation: isolate;
+	overflow: auto; overscroll-behavior: contain; -webkit-app-region: no-drag;
+	background:
+		radial-gradient(ellipse 44% 48% at 50% 36%, color-mix(in srgb, var(--margin-buddy) 10%, transparent), transparent),
+		var(--vscode-editor-background);
+}
+.margin-start .ms-header, .margin-start .ms-brand, .margin-start .ms-actions, .margin-start .ms-existing,
+.margin-start .ms-suggestions, .margin-start .ms-modes, .margin-start .ms-footer, .margin-start .ms-destination {
+	display: flex; align-items: center;
+}
+.margin-start .ms-header { min-height: 58px; gap: 5px; padding: 10px 20px; -webkit-app-region: drag; }
+.mac .margin-start .ms-header { padding-left: 92px; }
+.margin-start .ms-brand { gap: 7px; margin-right: auto; font-size: 16px; letter-spacing: -.45px; }
+.margin-start .ms-brand .margin-icon { color: var(--margin-buddy); width: 20px; height: 20px; }
+.margin-start .ms-header button { -webkit-app-region: no-drag; font-size: 13px; font-weight: 500; color: var(--mx-muted); }
+.margin-start button.ms-close { flex-direction: row-reverse; color: var(--mx-ink); background: var(--mx-tint); }
+.margin-start .ms-account.linked .codicon { color: var(--vscode-testing-iconPassed); }
+.margin-start .ms-main { display: grid; place-items: center; flex: 1 0 auto; padding: 30px 20px clamp(60px, 12vh, 132px); }
+.margin-start .ms-sheet { width: min(680px, 100%); min-width: 0; }
+.margin-start .ms-orbit {
+	position: relative; width: 90px; height: 72px; margin: 0 auto 16px;
+	color: var(--margin-buddy); filter: drop-shadow(0 5px 19px color-mix(in srgb, currentColor 40%, transparent));
+}
+.margin-start .ms-orbit i, .margin-start .ms-orbit span, .margin-start .ms-orbit b { position: absolute; display: block; }
+.margin-start .ms-orbit i { inset: 18px 2px 14px; border: 2px solid color-mix(in srgb, currentColor 60%, transparent); border-radius: 50%; transform: rotate(-24deg); }
+.margin-start .ms-orbit i::after {
+	content: ''; display: block; width: 7px; height: 7px; background: var(--mx-accent); border-radius: 50%; position: absolute; left: -4px; top: 15px;
+}
+.margin-start .ms-orbit span, .margin-start .ms-orbit b {
+	background: linear-gradient(135deg, var(--margin-buddy-light), var(--margin-buddy));
+	clip-path: path('M28 0 Q31 25 56 28 Q31 31 28 56 Q25 31 0 28 Q25 25 28 0Z'); width: 56px; height: 56px; left: 15px; top: 8px;
+}
+.margin-start .ms-orbit b { transform: translate(26px, -24px) scale(.36); background: var(--mx-accent); }
+.margin-start h1 {
+	text-align: center; font-size: clamp(27px, 4.1vw, 36px); line-height: 1.18; font-weight: 600; letter-spacing: -.038em;
+	margin: 0 auto 28px; text-wrap: balance;
+}
+.margin-start h1.compact { font-size: clamp(26px, 4.6vw, 33px); }
+.margin-start .ms-box, .margin-start .ms-form {
+	background: color-mix(in srgb, var(--vscode-editorWidget-background) 80%, var(--vscode-editor-background));
+	border: 1px solid var(--vscode-contrastBorder, var(--mx-edge)); border-radius: 28px;
+	box-shadow: 0 14px 36px -18px #03091f47, inset 0 1px 0 #ffffff05;
+}
+.margin-start .ms-box { padding: 20px 16px 14px; }
+.margin-start .ms-box:has(textarea:focus) {
+	border-color: var(--vscode-contrastActiveBorder, color-mix(in srgb, var(--mx-accent) 67%, var(--mx-edge)));
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--margin-buddy) 8%, transparent), 0 18px 36px -22px #03091f4a;
+}
+.margin-start .ms-box textarea {
+	display: block; outline: none !important; resize: none; padding: 0 8px; width: 100%; min-height: 66px; max-height: min(28vh, 202px);
+	font: 400 17px/1.48 var(--vscode-font-family, system-ui); field-sizing: content; caret-color: var(--mx-accent); color: var(--mx-ink); user-select: text;
+}
+.monaco-workbench .margin-start .ms-box textarea::placeholder { color: var(--mx-muted); opacity: 1; }
+.margin-start .ms-actions { gap: 13px; margin-top: 12px; }
+.margin-start .ms-modes { gap: 2px; background: color-mix(in srgb, var(--vscode-editor-background) 70%, transparent); border-radius: 99px; padding: 4px; }
+.margin-start .ms-modes button { min-height: 34px; padding: 5px 13px; gap: 7px; font-size: 13px; color: var(--mx-muted); }
+.margin-start .ms-modes button[aria-pressed=true] { color: var(--vscode-textLink-foreground); background: var(--mx-focus); font-weight: 600; box-shadow: inset 0 0 0 1px var(--vscode-contrastActiveBorder, transparent); }
+.margin-start #ms-description { font-size: 13px; color: var(--mx-muted); }
+.margin-start .ms-next { margin-left: auto; flex-direction: row-reverse; }
+.margin-start .ms-next .codicon { font-size: 18px; }
+.margin-start .ms-suggestions { justify-content: center; flex-wrap: wrap; gap: 9px; margin: 21px auto; }
+.margin-start button.ms-example { font-size: 13px; padding: 8px 15px; border: 1px solid var(--vscode-contrastBorder, var(--mx-edge)); background: color-mix(in srgb, var(--mx-panel) 62%, transparent); }
+.margin-start .ms-example .codicon { color: var(--mx-accent); }
+.margin-start .ms-example:nth-child(2) .codicon { color: color-mix(in srgb, #b28cff 80%, var(--mx-ink)); }
+.margin-start .ms-example:nth-child(3) .codicon { color: color-mix(in srgb, #39cba4 80%, var(--mx-ink)); }
+.margin-start .ms-existing { justify-content: center; gap: 10px; margin-top: 36px; }
+.margin-start .ms-existing button { font-size: 14px; }
+.margin-start.choosing .ms-sheet { width: min(570px, 100%); }
+.margin-start.choosing h1 { margin-bottom: 12px; }
+.margin-start.choosing .ms-orbit { zoom: .8; }
+.margin-start .ms-summary { text-align: center; font-size: 16px; color: var(--mx-muted); text-wrap: balance; margin: 0 auto 26px; max-width: 49ch; }
+.margin-start .ms-form { padding: clamp(16px, 4vw, 25px); }
+.margin-start .ms-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(136px, 35%); gap: 15px; }
+.margin-start label { display: block; font-size: 13px; margin: 0 0 6px 3px; font-weight: 500; color: var(--mx-muted); }
+.margin-start .ms-fields :is(input, select) {
+	display: block; width: 100%; padding: 0 13px; height: 46px; border-radius: 14px; color: var(--mx-ink);
+	border: 1px solid var(--vscode-contrastBorder, var(--mx-edge)); background: var(--vscode-editor-background); font: inherit; font-size: 15px;
+}
+.margin-start .ms-fields > div { position: relative; }
+.margin-start .ms-fields select { appearance: none; padding-right: 32px; cursor: pointer; }
+.margin-start .ms-fields .codicon { position: absolute; bottom: 15px; right: 12px; pointer-events: none; color: var(--mx-muted); }
+.margin-start .ms-fields :is(input, select):focus { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.margin-start .ms-destination { gap: 13px; padding-block: 21px; margin-bottom: 19px; border-bottom: 1px solid var(--mx-edge); }
+.margin-start .ms-destination > .codicon { font-size: 21px; color: var(--mx-accent); }
+.margin-start .ms-destination > div { min-width: 0; }
+.margin-start .ms-destination > div > span:first-child, .margin-start .ms-file { font-size: 13px; color: var(--mx-muted); }
+.margin-start .ms-path { display: block; line-height: 1.4; overflow-wrap: anywhere; max-height: 5.6em; overflow: auto; user-select: text; }
+.margin-start button.ms-change { margin-left: auto; color: var(--mx-accent); background: var(--mx-focus); }
+.margin-start .ms-footer { gap: 12px; justify-content: space-between; }
+.margin-start .ms-create { flex-direction: row-reverse; }
+.margin-start .ms-error:not(:empty) { text-align: center; font-size: 14px; margin: 16px auto 0; text-wrap: balance; color: var(--vscode-errorForeground); }
+.margin-start[aria-busy=true] button { cursor: progress; }
+@media (max-height: 680px) {
+	.margin-start .ms-main { padding-block: 14px 34px; }
+	.margin-start .ms-orbit { zoom: .8; margin-bottom: 10px; }
+	.margin-start .ms-existing { margin-top: 18px; }
+}
+@media (max-height: 540px) {
+	.margin-start .ms-orbit { display: none; }
+	.margin-start h1 { margin-bottom: 16px; }
+	.margin-start .ms-suggestions { margin: 13px auto; }
+	.margin-start .ms-existing { margin: 0; }
+}
+@media (max-width: 600px) {
+	.margin-start #ms-description, .margin-start .ms-file, .margin-start .ms-brand strong { display: none; }
+	.margin-start .ms-main { padding-inline: 12px; }
+	.margin-start .ms-header { padding-right: 8px; gap: 1px; }
+	.margin-start .ms-header button { padding: 6px 9px; }
+	.margin-start .ms-suggestions { gap: 6px; }
+	.margin-start button.ms-example { font-size: 12px; padding: 6px 10px; }
+	.margin-start .ms-existing { gap: 2px; }
+}
+@media (max-width: 448px) {
+	.margin-start .ms-fields { grid-template-columns: minmax(0, 1fr); }
+	.margin-start .ms-next .ms-label, .margin-start .ms-account .ms-label { display: none; }
+	.margin-start button.ms-next { width: 42px; padding: 0; }
+	.margin-start .ms-existing { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-start :is(.ms-sheet, .ms-setup, .ms-compose) { animation: ms-enter .32s var(--margin-spring) both; }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-start .ms-orbit { animation: ms-arrive .52s var(--margin-spring) backwards; translate: var(--ms-offset, 0 0); transition: translate .24s ease-out, transform .3s var(--margin-spring); }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-start .ms-orbit:hover { transform: rotate(8deg) scale(1.07); }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-start .ms-box { transition: box-shadow .2s, border-color .2s; }
+}
+@keyframes ms-enter { from { opacity: 0; translate: 0 10px; } }
+@keyframes ms-arrive { from { opacity: 0; transform: scale(.6) rotate(-20deg); } }

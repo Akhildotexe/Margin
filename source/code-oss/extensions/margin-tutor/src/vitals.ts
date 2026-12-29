@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as vscode from 'vscode';
 
 /** What the top bar's activity meters show. Shares run from 0 to 1; memory is in bytes. */
-export interface Vitals { cpu?: number; gpu?: number; memoryUsed?: number; memoryTotal: number }
+export interface Vitals { cpu?: number; cores: number; gpu?: number; memoryUsed?: number; memoryTotal: number }
 
 function read(file: string, args: string[]): Promise<string> {
 	return new Promise(resolve => execFile(file, args, { timeout: 2500, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => resolve(error ? '' : stdout)));
@@ -39,6 +39,7 @@ async function gpu(): Promise<number | undefined> {
 /** Samples the machine every three seconds, or every twelve while the window is in the background, and hands each reading to `send`. */
 export function startVitals(send: (vitals: Vitals) => void): vscode.Disposable {
 	let last = cpuTimes();
+	const cores = os.cpus().length;
 	let busy = false;
 	let tick = 0;
 	const sample = async () => {
@@ -50,7 +51,7 @@ export function startVitals(send: (vitals: Vitals) => void): vscode.Disposable {
 			const cpu = total > 0 ? 1 - (now.idle - last.idle) / total : undefined;
 			last = now;
 			const [used, graphics] = await Promise.all([memoryUsed(), gpu()]);
-			send({ cpu, gpu: graphics, memoryUsed: used, memoryTotal: os.totalmem() });
+			send({ cpu, cores, gpu: graphics, memoryUsed: used, memoryTotal: os.totalmem() });
 		} finally {
 			busy = false;
 		}

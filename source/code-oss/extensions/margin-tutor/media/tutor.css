@@ -168,3 +168,10 @@ body.reduce-motion button:active:not(:disabled) { transform: none; }
 .tok-k { color: #ff7b72; } .tok-s { color: #a5d6ff; } .tok-n { color: #79c0ff; } .tok-f { color: #d2a8ff; } .tok-c { color: #8b949e; font-style: italic; }
 body.vscode-light .tok-k { color: #cf222e; } body.vscode-light .tok-s { color: #0a3069; } body.vscode-light .tok-n { color: #0550ae; } body.vscode-light .tok-f { color: #8250df; } body.vscode-light .tok-c { color: #6e7781; }
 body.vscode-high-contrast .tok-k, body.vscode-high-contrast .tok-s, body.vscode-high-contrast .tok-n, body.vscode-high-contrast .tok-f, body.vscode-high-contrast .tok-c { color: inherit; }
+
+#first-step { margin-top: 12px; padding: 15px; border-radius: 20px; }
+#first-step h2 { margin: 0; }
+#first-step .quiet { min-width: 30px; font-size: 18px; }
+#starter-goal { margin: 8px 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; max-height: 7em; overflow: auto; }
+#starter-next { margin: 8px 0 16px; line-height: 1.55; }
+#starter-run { min-height: 36px; padding: 6px 16px; border-radius: 99px; }

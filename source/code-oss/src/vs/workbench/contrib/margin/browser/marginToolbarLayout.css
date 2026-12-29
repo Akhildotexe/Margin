@@ -1,0 +1,50 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-workbench .margin-bottom-bar, .monaco-workbench.fullscreen .margin-bar.margin-bottom-bar {
+	position: absolute; inset: auto 0 0; justify-content: center; padding: 0 12px;
+	z-index: 2490; -webkit-app-region: no-drag; visibility: hidden; pointer-events: none;
+}
+.monaco-workbench .margin-bottom-bar.occupied { visibility: visible; pointer-events: auto; }
+.margin-bottom-bar .margin-bar-search { flex: 0 1 308px; margin-inline: 0; }
+.margin-bottom-bar > .margin-bar-nav { margin-inline: 4px; }
+.margin-bottom-bar > .margin-bar-vitals { background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent); min-height: 31px; }
+.margin-bar.no-search > .margin-bar-settings { margin-left: auto; }
+.margin-bar .margin-bar-button { touch-action: manipulation; }
+.margin-bar .margin-bar-nav .margin-bar-tab { touch-action: none; }
+.monaco-workbench .margin-layout { padding: 24px; width: 854px; }
+.margin-layout-head { padding: 0 35px 20px 0; }
+.margin-layout-head p { color: var(--mx-muted); margin-top: 6px; }
+.margin-layout-rails { display: grid; gap: 15px; }
+.margin-layout-rails h3 { font-size: 13px; font-weight: 550; margin: 0 0 6px 7px; color: var(--mx-muted); }
+.margin-layout-track {
+	border-radius: 20px; padding: 10px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+	min-height: 66px; border: 1px solid var(--mx-edge); background: var(--mx-tint);
+}
+.margin-layout-track:empty { border-style: dashed; }
+.margin-layout-track:empty::after { content: attr(data-empty); color: var(--mx-muted); margin: auto; font-size: 13px; }
+.margin-layout-track.target { border-color: var(--mx-accent); background-color: var(--mx-focus); }
+.margin-layout .margin-layout-tool {
+	cursor: grab; min-height: 40px; border-radius: 13px; padding: 6px 10px; gap: 6px; white-space: nowrap; touch-action: none; user-select: none;
+	font-size: 13px; background: var(--mx-panel); border: 1px solid var(--mx-edge);
+}
+.margin-layout .margin-layout-tool[aria-pressed=true] { border-color: var(--mx-accent); background-color: var(--mx-focus); color: var(--mx-accent); }
+.margin-layout .margin-layout-tool.moving { opacity: .35; outline: none; }
+.margin-layout .margin-layout-tool.drag-copy { position: fixed; pointer-events: none; z-index: 2; rotate: -3deg; background: var(--mx-panel); box-shadow: var(--mx-shadow); }
+.margin-layout-move, .margin-layout-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.margin-layout-move { padding: 12px 4px; color: var(--mx-muted); font-size: 13px; }
+.margin-layout-move > span:first-child { margin-right: auto; }
+.margin-layout-move button { width: 36px; padding: 0; border-radius: 12px; color: var(--mx-ink); background: var(--mx-tint); }
+.margin-layout-move button:disabled { opacity: .35; }
+.margin-layout-actions { border-top: 1px solid var(--mx-edge); padding-top: 15px; justify-content: flex-end; }
+.margin-layout-actions button:first-child { margin-right: auto; }
+@media (max-width: 630px), (max-height: 510px) {
+	.monaco-workbench .margin-layout { padding: 15px; }
+	.margin-layout .margin-layout-tool { padding: 4px 8px; min-height: 34px; }
+	.margin-layout-head { padding-bottom: 10px; }
+	.margin-layout-track { min-height: 50px; padding: 6px; }
+	.margin-layout-rails { gap: 8px; }
+	.margin-layout-move, .margin-layout-actions { padding-block: 5px; }
+}

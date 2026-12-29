@@ -3,13 +3,6 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/* The custom window and the full settings editor share a curved silhouette. */
-.monaco-workbench .monaco-modal-editor-block:has(.settings-editor) :is(.modal-editor-part, .modal-editor-shadow) {
-	border-radius: 26px;
-}
-.monaco-workbench .part.editor.modal-editor-part:has(.settings-editor) {
-	clip-path: inset(0 round 26px);
-}
 .monaco-workbench .settings-editor :is(.monaco-inputbox, .monaco-select-box, .suggest-input-container, .settings-header-widget .monaco-editor) {
 	border-radius: 12px;
 }

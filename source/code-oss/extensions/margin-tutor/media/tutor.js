@@ -94,10 +94,10 @@ function staleMessage(next) {
   return 'Keep coding. I’ll check your change when you pause.';
 }
 function inSession() {
-  return !!(state.lesson || state.observation || state.history?.length || state.busy);
+  return !!(state.starter || state.lesson || state.observation || state.history?.length || state.busy);
 }
 function renderTools() {
-  const compact = inSession() && !state.running;
+  const compact = inSession() && (!state.running || !!state.starter);
   visible('tools-toggle', compact);
   visible('tools', !compact || toolsOpen || editingGoal);
   $('tools-toggle').setAttribute('aria-expanded', String(toolsOpen || editingGoal));
@@ -105,7 +105,7 @@ function renderTools() {
   text('goal-label', state.goal ? 'Edit goal' : 'Set a goal');
   $('edit-goal').setAttribute('aria-expanded', String(editingGoal));
   visible('goal-form', editingGoal);
-  visible('saved-goal', !editingGoal && !!state.goal);
+  visible('saved-goal', !editingGoal && !state.starter && !!state.goal);
   visible('guide-file', !state.goal);
   text('goal-text', state.goal);
 }
@@ -132,6 +132,15 @@ function editGoal(open) {
 }
 function render(next) {
   const openingSettings = next.settings && !state.settings;
+  if (next.starter && !state.starter) chatMode = next.starter.style === 'build';
+  visible('first-step', !!next.starter && !next.lesson && !next.observation && !next.busy && !next.history?.length);
+  if (next.starter) {
+    text('starter-heading', next.starter.style === 'build' ? 'Ready to try' : 'Your first step');
+    text('starter-goal', next.goal);
+    text('starter-next', next.trusted ? next.starter.next :
+      'Review the code in ' + next.file + ' before running it. Only trust this folder if you know where its code came from.');
+    text('starter-run', next.running ? 'Stop' : !next.trusted ? 'Review folder' : next.language === 'html' ? 'Open in browser' : 'Run ' + next.file);
+  }
   state = next;
   document.body.classList.toggle('tutor-busy', !!next.busy);
   document.body.classList.toggle('tutor-paused', !next.live);
@@ -150,7 +159,6 @@ function render(next) {
   }));
   visible('settings', next.settings); text('connection-message', next.connection.message);
   visible('login', !next.connection.subscription && !next.connection.loggingIn); $('login').disabled = !next.connection.ready;
-  visible('cancel-login', next.connection.loggingIn); visible('auth-form', !!next.connection.prompt); text('auth-label', next.connection.prompt);
   const models = next.connection.models || [];
   if (JSON.stringify(models) !== $('model').dataset.models) {
     $('model').replaceChildren(...models.map(model => { const option = element('option', '', model.name || model.id); option.value = model.id; return option; }));
@@ -205,7 +213,10 @@ function render(next) {
   visible('busy', !!next.busy); text('busy-text', next.busy);
   text('run-label', next.running ? 'Stop run' : 'Run file');
   $('run').title = next.running ? 'Stop run' : 'Run current file (⌘R)';
-  text('model-label', next.connection.subscription ? next.model + ' · Codex' : next.connection.ready ? 'Sign in with ChatGPT' : 'Tutor settings');
+  text('model-label', next.connection.subscription ? next.model + ' · Codex'
+    : next.connection.issue === 'unavailable' ? 'Reconnect tutor'
+    : next.connection.ready ? 'Sign in with ChatGPT' : 'Connect ChatGPT');
+  $('model-label').dataset.command = next.connection.subscription ? 'settings' : 'login';
   $('model-label').title = next.connection.message;
   visible('model-label', !next.settings);
   renderTyping(next.feedback);
@@ -235,7 +246,7 @@ $('ask-form').onsubmit = event => {
   event.preventDefault();
   const question = $('ask-input').value.trim();
   if (!question || state.busy) return;
-  if (!state.connection?.subscription) { send('settings'); return; }
+  if (!state.connection?.subscription) { send('login'); return; }
   $('ask-input').value = '';
   toolsOpen = false;
   send(chatMode ? 'chat' : 'ask', question);
@@ -250,7 +261,7 @@ $('save-settings').onclick = () => {
   if ($('review-delay').reportValidity()) vscode.postMessage({ command: 'saveSettings', model: $('model').value, effort: $('effort').value,
     typingHints: $('typing-hints').checked, followCursor: $('follow-cursor').checked, pauseSeconds: $('review-delay').valueAsNumber });
 };
-$('auth-form').onsubmit = event => { event.preventDefault(); send('authResponse', $('auth-value').value); $('auth-value').value = ''; };
+
 window.addEventListener('message', event => {
   if (event.data.type === 'state') render(event.data);
   if (event.data.type === 'typing') { state.feedback = event.data.feedback; renderTyping(state.feedback); }

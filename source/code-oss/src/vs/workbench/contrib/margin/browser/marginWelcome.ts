@@ -12,7 +12,7 @@ import { IAccessibilityService } from '../../../../platform/accessibility/common
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 
 /** What the tutor reports about its AI sign-in. */
-export interface MarginConnection { ready?: boolean; subscription?: boolean; loggingIn?: boolean; prompt?: string; message?: string }
+export interface MarginConnection { ready?: boolean; subscription?: boolean; loggingIn?: boolean; prompt?: string; message?: string; canReopen?: boolean; issue?: 'expired' | 'failed' | 'unavailable'; tutorIssue?: 'network' | 'plan' | 'model' | 'other' }
 
 const settle = 'cubic-bezier(.22, .9, .32, 1)';
 const spring = 'cubic-bezier(.3, 1.4, .5, 1)';
@@ -146,12 +146,6 @@ export class MarginWelcome extends Disposable {
 		const state = chatgpt.querySelector<HTMLElement>('.margin-welcome-provider-state')!;
 		const status = append(step, $('p.margin-welcome-status'));
 		status.setAttribute('role', 'status');
-		const form = append(step, $('div.margin-welcome-auth'));
-		const paste = append(form, $<HTMLInputElement>('input'));
-		paste.type = 'text'; paste.autocomplete = 'off'; paste.spellcheck = false;
-		const submit = () => { if (paste.value.trim()) { void this.run('margin.submitSignIn', paste.value.trim()); paste.value = ''; } };
-		this.button(form, localize('margin.welcome.submit', "Submit"), 'primary', submit);
-		this.controls.add(addDisposableListener(paste, EventType.KEY_DOWN, event => { if (event.key === 'Enter') { submit(); } }));
 		const row = append(step, $('div.margin-welcome-actions'));
 		this.button(row, localize('margin.welcome.back', "Back"), 'quiet', () => this.show(0, -1));
 		const skip = this.button(row, localize('margin.welcome.skip', "Skip for Now"), 'quiet', () => this.show(2));
@@ -159,16 +153,14 @@ export class MarginWelcome extends Disposable {
 		this.controls.add(addDisposableListener(chatgpt, EventType.CLICK, () => {
 			if (this.connection.subscription) { return; }
 			this.notice = '';
-			void this.run(this.connection.loggingIn ? 'margin.cancelSignIn' : 'margin.signIn');
+			void this.run('margin.connect');
 		}));
 		this.refresh = () => {
-			const { subscription, loggingIn, prompt, message } = this.connection;
+			const { subscription, loggingIn, message } = this.connection;
 			chatgpt.classList.toggle('connected', !!subscription);
 			chatgpt.classList.toggle('busy', !!loggingIn && !subscription);
 			state.textContent = subscription ? localize('margin.welcome.connected', "Connected") : loggingIn ? localize('margin.welcome.cancel', "Cancel") : localize('margin.welcome.connect', "Connect");
-			status.textContent = subscription ? localize('margin.welcome.linked', "ChatGPT is linked.") : prompt ? prompt : loggingIn ? (message || localize('margin.welcome.browser', "Finish sign-in in your browser.")) : this.notice;
-			form.hidden = !prompt || !!subscription;
-			paste.placeholder = localize('margin.welcome.answer', "Type or paste your answer");
+			status.textContent = subscription ? localize('margin.welcome.linked', "ChatGPT is linked.") : loggingIn ? (message || localize('margin.welcome.browser', "Finish sign-in in your browser.")) : this.notice;
 			skip.hidden = !!subscription;
 			proceed.hidden = !subscription;
 		};

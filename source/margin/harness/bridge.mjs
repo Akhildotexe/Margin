@@ -29,20 +29,44 @@ async function handle(request) {
   try {
     if (type === 'status') return status(id);
     if (type === 'abort') { const s = sessions.get(request.target); if (s) { s.controller.abort(); await s.session?.abort(); } return emit({ id, type: 'aborted' }); }
-    if (type === 'cancel_login') { loginController?.abort(); authPrompt?.reject(new Error('Sign-in cancelled')); authPrompt = null; return; }
-    if (type === 'auth_response') { authPrompt?.resolve(String(request.value || '')); authPrompt = null; return; }
+    if (type === 'cancel_login') { if (loginController?.id === id) loginController.controller.abort(); return; }
+    if (type === 'auth_response') { if (authPrompt?.id === id) authPrompt.resolve(String(request.value || '')); return; }
     if (type === 'login') {
-      loginController?.abort(); loginController = new AbortController();
-      await runtime.login(provider, 'oauth', {
-        signal: loginController.signal,
-        notify: event => emit({ id, type: 'auth_event', event }),
-        prompt: prompt => new Promise((resolve, reject) => {
-          authPrompt = { resolve, reject };
-          prompt.signal?.addEventListener('abort', () => { reject(new Error('Authentication prompt cancelled')); authPrompt = null; }, { once: true });
-          emit({ id, type: 'auth_prompt', message: prompt.message, promptType: prompt.type });
-        }),
-      });
-      emit({ id, type: 'login_complete' }); return status(id);
+      loginController?.controller.abort();
+      const controller = new AbortController();
+      loginController = { id, controller };
+      try {
+        await runtime.login(provider, 'oauth', {
+          signal: controller.signal,
+          notify: event => {
+            if (!controller.signal.aborted && event.type === 'auth_url') emit({ id, type: 'auth_event', event: { url: event.url } });
+          },
+          prompt: prompt => {
+            // Pi 0.85 presents a choice before it starts OAuth. A choice is not a code entry.
+            if (prompt.type === 'select' && prompt.options?.some(option => option.id === 'browser')) return Promise.resolve('browser');
+            if (prompt.type !== 'manual_code') throw new Error('Unexpected login step');
+            return new Promise((resolve, reject) => {
+              const clear = () => {
+                controller.signal.removeEventListener('abort', cancel);
+                prompt.signal?.removeEventListener('abort', cancel);
+                if (authPrompt?.id === id) authPrompt = undefined;
+              };
+              const cancel = () => { clear(); reject(new Error('Login cancelled')); };
+              if (controller.signal.aborted || prompt.signal?.aborted) { cancel(); return; }
+              authPrompt = { id, resolve: value => { clear(); resolve(value); } };
+              controller.signal.addEventListener('abort', cancel, { once: true });
+              prompt.signal?.addEventListener('abort', cancel, { once: true });
+              emit({ id, type: 'auth_prompt', promptType: 'manual_code' });
+            });
+          },
+        });
+        if (!controller.signal.aborted) { emit({ id, type: 'login_complete' }); status(id); }
+      } catch {
+        if (!controller.signal.aborted) emit({ id, type: 'error', message: 'ChatGPT sign-in could not finish. Start a new sign-in and try again.' });
+      } finally {
+        if (loginController?.controller === controller) loginController = undefined;
+      }
+      return;
     }
     if (type !== 'prompt') throw new Error('Unknown harness command.');
     if (!runtime.isUsingSubscription(provider)) throw new Error('Sign in with ChatGPT in Settings to connect your Codex subscription.');
@@ -88,5 +112,5 @@ async function handle(request) {
 }
 createInterface({ input: process.stdin, terminal: false }).on('line', line => {
   try { const request = JSON.parse(line); void handle(request); } catch { emit({ type: 'error', message: 'Invalid harness request.' }); }
-}).on('close', () => { for (const entry of sessions.values()) entry.session?.abort(); loginController?.abort(); process.exit(0); });
+}).on('close', () => { for (const entry of sessions.values()) entry.session?.abort(); loginController?.controller.abort(); process.exit(0); });
 status('startup');

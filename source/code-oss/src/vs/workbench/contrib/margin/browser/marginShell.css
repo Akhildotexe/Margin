@@ -9,9 +9,9 @@
  * resized, so the workbench grid, sashes and editor measurements stay exact.
  */
 .monaco-workbench {
-	--margin-pane-radius: 12px;
-	--margin-pane-gap: 3px;
-	--margin-control-radius: 8px;
+	--margin-pane-radius: 19px;
+	--margin-pane-gap: 4px;
+	--margin-control-radius: 11px;
 }
 
 /* Panes: clip each part to an inset rounded card so the canvas shows between them. */
@@ -20,6 +20,10 @@
 .monaco-workbench .part.panel,
 .monaco-workbench .part.editor {
 	clip-path: inset(var(--margin-pane-gap) round var(--margin-pane-radius));
+}
+/* The tutor iframe floats at the workbench root, outside the pane's clip. */
+.monaco-workbench:not(.floating-panels) .webview-overlay-content[data-view-type="margin.tutor"] {
+	clip-path: inset(0 var(--margin-pane-gap) var(--margin-pane-gap) round 0 0 var(--margin-pane-radius) var(--margin-pane-radius));
 }
 .monaco-workbench .part.editor > .content { background: var(--vscode-editor-background); }
 .monaco-workbench .part.sidebar > .title,
@@ -73,7 +77,7 @@
 /* Rows: selection and hover are rounded chips inset from the pane edge. */
 .monaco-workbench .part.sidebar .monaco-list .monaco-list-row,
 .monaco-workbench .part.auxiliarybar .monaco-list .monaco-list-row,
-.monaco-workbench .quick-input-widget .monaco-list .monaco-list-row { clip-path: inset(0 6px round 6px); }
+.monaco-workbench .quick-input-widget .monaco-list .monaco-list-row { clip-path: inset(0 5px round 9px); }
 
 /* Tabs: pills on the editor card. The open file is the lit one. */
 .monaco-workbench .part.editor .tabs-container { padding-left: 6px; }
@@ -98,7 +102,21 @@
 /* Inputs, buttons and floating surfaces share one softer corner. */
 .monaco-workbench .monaco-inputbox, .monaco-workbench .monaco-select-box, .monaco-workbench .monaco-button { border-radius: var(--margin-control-radius); }
 .monaco-workbench .quick-input-widget { border-radius: 14px; overflow: hidden; }
-.monaco-workbench .monaco-editor .monaco-hover, .monaco-workbench .monaco-editor .suggest-widget, .monaco-workbench .context-view .monaco-menu { border-radius: 10px; }
+.monaco-workbench .monaco-editor .monaco-hover, .monaco-workbench .monaco-editor .suggest-widget, .monaco-workbench .context-view .monaco-menu { border-radius: 15px; }
+
+.monaco-workbench .monaco-modal-editor-block { background: #03091b70; backdrop-filter: blur(5px); }
+.monaco-workbench .monaco-modal-editor-block :is(.modal-editor-part, .modal-editor-shadow) { border-radius: 26px; }
+.monaco-workbench .part.editor.modal-editor-part { clip-path: inset(0 round 26px); }
+.monaco-workbench .monaco-modal-editor-block .modal-editor-header { padding-inline: 18px 14px; }
+.monaco-workbench .monaco-modal-editor-block .modal-editor-header .action-label { border-radius: 50%; }
+.monaco-workbench .monaco-dialog-box { border-radius: 25px; }
+.monaco-workbench .monaco-dialog-box .monaco-button { border-radius: 99px; min-height: 32px; }
+.monaco-workbench .monaco-dialog-box .monaco-inputbox { border-radius: 13px; }
+.monaco-workbench .notifications-center, .monaco-workbench .notification-toast-container .notification-toast { border-radius: 19px; overflow: hidden; }
+.monaco-workbench .notifications-center .notifications-center-header { padding-inline: 16px; }
+.monaco-workbench .context-view .monaco-menu .action-menu-item { border-radius: 8px; }
+.monaco-workbench .monaco-hover.workbench-hover, .monaco-workbench .monaco-editor .find-widget { border-radius: 14px; }
+.monaco-workbench .monaco-editor .find-widget .monaco-inputbox { border-radius: 9px; }
 
 /* Scrollbars: thin rounded thumbs. */
 .monaco-workbench .monaco-scrollable-element > .scrollbar > .slider { border-radius: 999px; }
@@ -107,8 +125,6 @@
 
 /* Canvas: one soft glow sits behind everything, and the window chrome is glass over it. */
 .monaco-workbench {
-	--margin-pane-radius: 14px;
-	--margin-pane-gap: 4px;
 	--margin-ease: cubic-bezier(.22, .9, .32, 1);
 	--margin-spring: cubic-bezier(.3, 1.4, .5, 1);
 	background:

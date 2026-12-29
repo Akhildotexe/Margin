@@ -33,7 +33,7 @@ type Setting = {
 const settings: Setting[][] = [
 	[
 		{ key: 'workbench.colorTheme', name: localize('prefs.theme', "Color theme"), hint: localize('prefs.themes', "Margin Night, Margin Day, dark, light") },
-		{ key: 'workbench.margin.showActivityMeters', name: localize('prefs.meters', "Activity meters"), hint: localize('prefs.meters.hint', "Show CPU, memory and GPU use in the top bar.") },
+		{ key: 'workbench.margin.showActivityMeters', name: localize('prefs.meters', "Activity meters"), hint: localize('prefs.meters.hint', "Show CPU, memory and GPU use in the toolbar.") },
 		{ key: 'editor.minimap.enabled', name: localize('prefs.map', "Code minimap"), hint: localize('prefs.map.hint', "See the whole file at a glance beside your code.") },
 		{ key: 'breadcrumbs.enabled', name: localize('prefs.path', "File path"), hint: localize('prefs.path.hint', "Show folder and symbol breadcrumbs above the editor.") },
 		{ key: 'workbench.reduceMotion', name: localize('prefs.motion', "Reduce motion"), hint: localize('prefs.motion.hint', "Limit sliding and spring animations."), choices: [
@@ -120,6 +120,10 @@ export class MarginSettings extends Disposable {
 			append(button, $('span')).textContent = label;
 			return button;
 		});
+		const arrangeTitle = localize('prefs.arrange', "Edit layout");
+		const arrange = this.button(nav, arrangeTitle, () => this.open('margin.editLayout'));
+		append(arrange, icon('layout'));
+		append(arrange, $('span')).textContent = arrangeTitle;
 		const serversTitle = localize('prefs.servers', "MCP servers");
 		const servers = this.button(nav, serversTitle, () => this.open('margin.openMcp'));
 		append(servers, icon('mcp'));

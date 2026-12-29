@@ -22,10 +22,12 @@ import { IQuickInputService } from '../../../../platform/quickinput/common/quick
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
 import { IMarkerService } from '../../../../platform/markers/common/markers.js';
 import { IWorkspaceTrustManagementService } from '../../../../platform/workspace/common/workspaceTrust.js';
-import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
+import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
 import { ILanguageService } from '../../../../editor/common/languages/language.js';
 import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
 import { ISCMService } from '../../scm/common/scm.js';
+import { MarginSignIn } from './marginSignIn.js';
+import { MarginInbox, RunStatus } from './marginInbox.js';
 import { MarginBar } from './marginBar.js';
 import { MarginGlance } from './marginGlance.js';
 import { MarginVitalsReading } from './marginVitals.js';
@@ -46,6 +48,7 @@ import { IInstantiationService } from '../../../../platform/instantiation/common
 import { MarginMcp } from './marginMcp.js';
 import { MarginSettings } from './marginSettings.js';
 import { MarginSpotlight } from './marginSpotlight.js';
+import { MarginStart } from './marginStart.js';
 import { MarginConnection, MarginWelcome } from './marginWelcome.js';
 import './margin.css';
 import './marginShell.css';
@@ -56,7 +59,7 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 	properties: {
 		[metersKey]: {
 			type: 'boolean', default: true,
-			description: localize('margin.meters', "Show CPU, memory and GPU meters in Margin's top bar when space allows.")
+			description: localize('margin.meters', "Show CPU, memory and GPU meters in Margin's toolbar when space allows.")
 		}
 	}
 });
@@ -135,7 +138,11 @@ class MarginWorkbenchContribution extends Disposable {
 		@IInstantiationService factory: IInstantiationService,
 	) {
 		super();
-		const bar = this._register(new MarginBar(layoutService, paneCompositeService, commandService, scmService, workspaceService, hoverService));
+		const inbox = this._register(new MarginInbox(layoutService.mainContainer, commandService, markerService));
+		const signIn = this._register(new MutableDisposable<MarginSignIn>());
+		const bar = this._register(new MarginBar(layoutService, paneCompositeService, commandService, scmService, workspaceService, hoverService, inbox.root, storageService));
+		this._register(CommandsRegistry.registerCommand('margin.editLayout', () => bar.editLayout()));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.editLayout', title: localize2('margin.layout', "Margin: Edit Layout") } }));
 		const syncMeters = () => { bar.vitals.setVisible(configuration.getValue<boolean>(metersKey)); };
 		syncMeters();
 		this._register(configuration.onDidChangeConfiguration(e => { if (e.affectsConfiguration(metersKey)) { syncMeters(); } }));
@@ -155,12 +162,50 @@ class MarginWorkbenchContribution extends Disposable {
 		}));
 		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.openPreferences', title: localize2('margin.preferences', "Margin: Open Settings") } }));
 		this._register(CommandsRegistry.registerCommand('margin.internal.vitals', (_accessor, reading: MarginVitalsReading) => bar.vitals.set(reading)));
+		this._register(CommandsRegistry.registerCommand('margin.internal.getVitals', () => bar.vitals.latest));
+		this._register(CommandsRegistry.registerCommand('margin.internal.runStatus', (_accessor, status: RunStatus) => inbox.runStatus(status)));
+		this._register(CommandsRegistry.registerCommand('margin.notifications', () => inbox.toggle()));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.notifications', title: localize2('margin.inbox', "Margin: Notifications") } }));
 		this._register(new MarginGlance(layoutService, editorService, markerService, languageService, commandService, hoverService));
 		this._register(new MarginSpotlight(quickInputService, commandService, layoutService));
-		this._register(CommandsRegistry.registerCommand('margin.internal.connection', (_accessor, connection: MarginConnection) => { this.connection = connection && typeof connection === 'object' ? connection : {}; this.welcome.value?.setConnection(this.connection); }));
+		const start = this._register(new MutableDisposable<MarginStart>());
+		const newProject = () => {
+			if (start.value) { return; }
+			start.value = new MarginStart(layoutService.mainContainer, commandService, () => start.clear());
+			start.value.setConnection(this.connection);
+		};
+		this._register(CommandsRegistry.registerCommand('margin.newProject', newProject));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.newProject', title: localize2('margin.start', "Margin: New Project") } }));
+		this._register(MenuRegistry.appendMenuItem(MenuId.MenubarFileMenu, { group: '1_new', order: 0, command: { id: 'margin.newProject', title: localize('margin.start.menu', "New Project…") } }));
+		this._register(editorService.onDidActiveEditorChange(() => { if (editorService.activeEditor) { start.clear(); } }));
+		const onConnection = (connection: MarginConnection) => {
+			this.connection = connection && typeof connection === 'object' ? connection : {};
+			inbox.connection(this.connection);
+			start.value?.setConnection(this.connection);
+			inbox.tutorIssue(this.connection.tutorIssue);
+			this.welcome.value?.setConnection(this.connection);
+			signIn.value?.setConnection(this.connection);
+		};
+		this._register(CommandsRegistry.registerCommand('margin.internal.connection', (_accessor, connection: MarginConnection) => onConnection(connection)));
+		const refreshConnection = () => {
+			const before = this.connection;
+			void commandService.executeCommand<MarginConnection>('margin.connectionStatus').then(value => {
+				if (value && this.connection === before) { onConnection(value); }
+			}, () => { if (this.connection === before) { signIn.value?.setConnection({ issue: 'unavailable' }); } });
+		};
+		// A fast extension host can finish its first status check before this listener is registered.
+		refreshConnection();
+		this._register(CommandsRegistry.registerCommand('margin.connect', () => {
+			if (!signIn.value) {
+				signIn.value = new MarginSignIn(layoutService.mainContainer, commandService, () => signIn.clear());
+				signIn.value.setConnection(this.connection);
+				refreshConnection();
+			}
+		}));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.connect', title: localize2('margin.connect', "Margin: Connect ChatGPT") } }));
 		this._register(CommandsRegistry.registerCommand('margin.welcome', () => this.showWelcome()));
 		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.welcome', title: localize2('margin.welcome.command', "Margin: Show Welcome") } }));
-		if (!environmentService.skipWelcome && !storageService.getBoolean(welcomeDoneKey, StorageScope.APPLICATION, false)) { this.showWelcome(); }
+		if (!environmentService.skipWelcome && workspaceService.getWorkbenchState() === WorkbenchState.EMPTY && !editorService.activeEditor) { newProject(); }
 		this.hintFocused = MarginHintFocused.bindTo(contextKeyService);
 		// Escape must reach the card even when the workbench dispatcher would otherwise claim it.
 		this._register(KeybindingsRegistry.registerCommandAndKeybindingRule({

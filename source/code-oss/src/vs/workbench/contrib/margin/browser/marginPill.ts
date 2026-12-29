@@ -53,7 +53,7 @@ export class MarginPill extends Disposable {
 		this.key.textContent = '⌥⌘J';
 		this.glyph.setAttribute('aria-hidden', 'true');
 		this._register(hover.setupDelayedHover(this.root, { content: localize('margin.pillHover', "Tell Margin what you want to do. It points at the line and shows you what to write.") }));
-		this._register(addDisposableListener(this.root, EventType.CLICK, () => { void commands.executeCommand(this.status.state === 'offline' ? 'margin.settings' : 'margin.ask'); }));
+		this._register(addDisposableListener(this.root, EventType.CLICK, () => { void commands.executeCommand(this.status.state === 'offline' ? 'margin.connect' : 'margin.ask'); }));
 		this.note = this._register(new MarginNote(commands, hover, () => editor.focus(), accessibility, () => { this.size = undefined; this.layout(); }));
 		this.pointer = this._register(new MarginPointer(accessibility));
 		this.marks = this._register(new MarginMarks(accessibility));

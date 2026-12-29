@@ -17,9 +17,8 @@
 <main id="scroll-area">
 <section id="settings" hidden aria-label="Tutor settings">
 <div class="section-heading"><h2>Connection</h2><button data-command="settings" class="quiet">Done</button></div>
-<p id="connection-message"></p><p class="muted small">Pi connects through your ChatGPT account and Codex subscription.</p>
-<div class="button-row"><button id="login" data-command="login">Sign in with ChatGPT</button><button data-command="reconnect" class="secondary">Reconnect Pi</button><button id="cancel-login" data-command="cancelLogin" class="secondary" hidden>Cancel sign-in</button></div>
-<form id="auth-form" hidden><label id="auth-label" for="auth-value">Complete sign-in</label><input id="auth-value" type="password" autocomplete="off"><button type="submit">Continue</button></form>
+<p id="connection-message"></p><p class="muted small">Connect ChatGPT for guided lessons and code reviews.</p>
+<div class="button-row"><button id="login" data-command="login">Sign in with ChatGPT</button><button data-command="reconnect" class="secondary">Reconnect tutor</button></div>
 <label for="model">Model</label><select id="model"></select><label for="effort">Thinking effort</label><select id="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option></select>
 <h2 class="feedback-settings">Live feedback</h2>
 <label class="typing-setting"><input id="typing-hints" type="checkbox"> Show local hints while typing</label>
@@ -53,6 +52,11 @@
 <div class="section-heading"><h2>Beside your code</h2><span id="observation-line" class="chip"></span></div>
 <strong id="observation-title"></strong><p id="observation-action" class="next-action"></p><pre id="observation-code" class="code" hidden></pre><p id="observation-text" class="muted small"></p>
 <div class="button-row"><button data-command="show" class="secondary">Point at it</button><button data-command="guide" class="quiet">Walk me through it</button></div>
+</section>
+<section id="first-step" hidden class="card" aria-label="Your first step">
+<div class="section-heading"><h2 id="starter-heading">Try this first</h2><button class="quiet" data-command="dismissStarter" aria-label="Dismiss first step">×</button></div>
+<p id="starter-goal"></p><p id="starter-next"></p>
+<button data-command="run" id="starter-run">Run</button>
 </section>
 <div id="notice" class="notice" role="status" hidden></div><div id="error" class="error" role="alert" hidden></div>
 <section id="conversation" aria-label="Conversation"></section>

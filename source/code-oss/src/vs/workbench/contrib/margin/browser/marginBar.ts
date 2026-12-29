@@ -12,6 +12,8 @@ import { isMacintosh } from '../../../../base/common/platform.js';
 import { localize } from '../../../../nls.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
+import { IStorageService } from '../../../../platform/storage/common/storage.js';
+import { MarginToolbarLayout } from './marginToolbarLayout.js';
 import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
 import { ViewContainerLocation } from '../../../common/views.js';
 import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
@@ -29,6 +31,7 @@ const places = [
 	{ id: 'workbench.view.scm', icon: 'git', label: localize('margin.bar.git', "Git") },
 	{ id: 'workbench.view.debug', icon: 'run', label: localize('margin.bar.run', "Run") },
 	{ id: 'workbench.view.extensions', icon: 'blocks', label: localize('margin.bar.extensions', "Extensions") },
+	{ id: 'margin.openMcp', icon: 'mcp', label: localize('margin.bar.mcp', "MCP") },
 ];
 
 /**
@@ -49,6 +52,7 @@ export class MarginBar extends Disposable {
 	private branch!: HTMLButtonElement;
 	private terminal!: HTMLButtonElement;
 	private tutor!: HTMLButtonElement;
+	private toolbar?: MarginToolbarLayout;
 
 	constructor(
 		private readonly layout: IWorkbenchLayoutService,
@@ -57,6 +61,8 @@ export class MarginBar extends Disposable {
 		private readonly scm: ISCMService,
 		workspace: IWorkspaceContextService,
 		private readonly hover: IHoverService,
+		inbox: HTMLButtonElement,
+		storage: IStorageService,
 	) {
 		super();
 		this.vitals = this._register(new MarginVitals(layout.mainContainer, commands, hover));
@@ -66,16 +72,19 @@ export class MarginBar extends Disposable {
 		this.root.setAttribute('role', 'toolbar');
 		this.root.setAttribute('aria-label', localize('margin.bar', "Margin"));
 
-		const left = append(this.root, $('div.margin-bar-side'));
-		const home = this.button(left, 'margin-bar-home', 'dart', localize('margin.bar.project', "Open another project"), () => this.run('workbench.action.openRecent'));
+		const home = this.button(this.root, 'margin-bar-home', 'dart', localize('margin.bar.project', "Start or open a project"), () => this.run('margin.newProject'));
 		append(home, this.project);
 		append(home, $('span.margin-icon.margin-icon-chevron'));
-		const nav = append(left, $('div.margin-bar-nav'));
+		const nav = append(this.root, $('div.margin-bar-nav'));
 		append(nav, this.thumb);
 		for (const place of places) {
 			const tab = this.button(nav, 'margin-bar-tab', place.icon, place.label, () => this.open(place.id), place.label);
 			this._register(markOnboardingTarget(tab, `margin.${place.id}`));
 			if (place.id === 'workbench.view.scm') { append(tab, this.count); }
+			if (place.id === 'margin.openMcp') {
+				tab.classList.add('margin-bar-mcp');
+				tab.setAttribute('aria-haspopup', 'dialog');
+			}
 			this.tabs.set(place.id, tab);
 		}
 
@@ -84,15 +93,14 @@ export class MarginBar extends Disposable {
 		const search = this.button(this.root, 'margin-bar-search', 'find', localize('margin.bar.search', "Search files, commands and text"), () => this.run('workbench.action.quickOpen'), localize('margin.bar.searchLabel', "Search anything"));
 		append(search, $('kbd')).textContent = isMacintosh ? '⌘P' : 'Ctrl+P';
 
-		const right = append(this.root, $('div.margin-bar-side.end'));
+		const right = this.root;
 		append(right, this.vitals.root);
 		this.branch = this.button(right, 'margin-bar-branch', 'git', localize('margin.bar.branch', "Switch branch"), () => this.run('git.checkout'));
 		append(this.branch, this.branchName);
 		this.terminal = this.button(right, 'margin-bar-toggle', 'terminal', localize('margin.bar.terminal', "Show or hide the terminal"), () => this.run('workbench.action.togglePanel'));
-		const servers = this.button(right, 'margin-bar-mcp', 'mcp', localize('margin.bar.mcp', "MCP marketplace and project servers"), () => this.run('margin.openMcp'), 'MCP');
-		servers.setAttribute('aria-haspopup', 'dialog');
 		this.tutor = this.button(right, 'margin-bar-toggle', 'tutor', localize('margin.bar.tutor', "Show or hide the tutor"), () => this.run('workbench.action.toggleAuxiliaryBar'), localize('margin.bar.tutorLabel', "Tutor"));
-		this.button(right, 'margin-bar-settings', 'settings', localize('margin.bar.settings', "Settings"), () => this.run('workbench.action.openSettings'));
+		append(right, inbox);
+		const settings = this.button(right, 'margin-bar-settings', 'settings', localize('margin.bar.settings', "Settings"), () => this.run('workbench.action.openSettings'));
 
 		append(host, this.root);
 		this._register(toDisposable(() => { this.root.remove(); host.classList.remove('margin-has-bar'); }));
@@ -110,8 +118,14 @@ export class MarginBar extends Disposable {
 			if (id) { this.shown.set(location, id); }
 		}
 		this.watch();
+		this.toolbar = this._register(new MarginToolbarLayout(layout, storage, this.root, settings, {
+			navigation: nav, search, activity: this.vitals.root, branch: this.branch,
+			terminal: this.terminal, tutor: this.tutor, notifications: inbox
+		}, () => this.refresh()));
 		this.refresh();
 	}
+
+	editLayout(): void { this.toolbar?.edit(); }
 
 	/** A press previews a destination. Only release changes the pane, so passing over Git never activates it. */
 	private navigation(nav: HTMLElement): void {
@@ -173,7 +187,7 @@ export class MarginBar extends Disposable {
 					const dest = this.tabs.get(target.id)!.getBoundingClientRect();
 					const bounds = this.layout.mainContainer.getBoundingClientRect();
 					label.textContent = localize('margin.bar.release', "Release for {0}", target.label);
-					hint.style.top = (area.bottom - bounds.top + 9) + 'px';
+					hint.style.top = (area.top - bounds.top > bounds.height / 2 ? area.top - bounds.top - hint.offsetHeight - 9 : area.bottom - bounds.top + 9) + 'px';
 					hint.style.left = Math.max(6, Math.min(bounds.width - hint.offsetWidth - 6, dest.left + dest.width / 2 - bounds.left - hint.offsetWidth / 2)) + 'px';
 				};
 				const hold = gesture.add(new RunOnceScheduler(() => move(start.clientX, start.clientY), 170));
@@ -214,7 +228,7 @@ export class MarginBar extends Disposable {
 	private button(parent: HTMLElement, name: string, icon: string, title: string, run: () => void, label?: string): HTMLButtonElement {
 		const node = append(parent, $<HTMLButtonElement>(`button.margin-bar-button.${name}`));
 		node.type = 'button';
-		this._register(this.hover.setupDelayedHover(node, { content: title }));
+		this._register(this.hover.setupDelayedHover(node, { content: icon === 'mcp' ? localize('margin.mcp.hint', "MCP marketplace and project servers") : title }));
 		node.setAttribute('aria-label', title);
 		append(node, $(icon === 'mcp' ? 'span.codicon.codicon-mcp' : `span.margin-icon.margin-icon-${icon}`));
 		if (label) { append(node, $('span.margin-bar-text')).textContent = label; }
@@ -228,6 +242,7 @@ export class MarginBar extends Disposable {
 
 	/** Shows a place, or folds the side pane away when that place is already showing. */
 	private open(id: string): void {
+		if (id === 'margin.openMcp') { this.run(id); return; }
 		if (this.active() === id) {
 			this.layout.setPartHidden(true, Parts.SIDEBAR_PART);
 		} else {
