@@ -158,6 +158,9 @@ try {
     await first('.quick-input-widget input:visible').fill('notes.py');
     await page.locator('.quick-input-widget .monaco-list-row').filter({hasText:'notes.py'}).first().click();
     await first('.tab.active').filter({hasText:'notes.py'}).waitFor();
+    const contents = page.locator('.part.editor .view-lines:visible').filter({hasText:'value_0'}).first();
+    await contents.waitFor();
+    await contents.click();
     await page.keyboard.press('Control+End');
     await page.locator('.view-lines:visible').filter({hasText:'0123456789'}).first().waitFor();
     await snap('08-long-file');
