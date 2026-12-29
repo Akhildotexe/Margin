@@ -97,3 +97,20 @@ footer { flex-shrink: 0; padding: 0 12px 5px; border-top: 1px solid var(--line);
 @media (prefers-reduced-motion: reduce) { button, #ask summary::before, #progress-bar, .ask { transition: none; } .spinner, .tutor-busy .status-pill .dot { animation: none; } button:active:not(:disabled) { transform: none; } }
 body.reduce-motion *, body.reduce-motion #ask summary::before { animation: none !important; transition: none !important; }
 body.reduce-motion button:active:not(:disabled) { transform: none; }
+
+#typing-note { --note-color: var(--accent); margin: 0 12px 8px; padding: 8px 10px; background: color-mix(in srgb, var(--note-color) 7%, transparent); border-radius: 8px; max-height: 28vh; overflow: auto; font-size: 12px; overflow-wrap: anywhere; }
+#typing-note.problem { --note-color: var(--vscode-editorWarning-foreground); }
+#typing-note.cleared { --note-color: var(--vscode-testing-iconPassed); }
+#typing-note .section-heading { color: var(--note-color); font-size: 11px; margin: 0 0 4px; }
+#typing-source { color: var(--vscode-descriptionForeground); }
+#typing-example { margin: 6px 0 0; }
+.code .typed { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.code.matched .typed { color: var(--vscode-testing-iconPassed); background: transparent; }
+.code.matched { border-color: color-mix(in srgb, var(--vscode-testing-iconPassed) 45%, transparent); }
+.feedback-settings { margin-top: 12px; }
+#model-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#connection-dot { flex-shrink: 0; }
+#connection-dot.paused + #model-label { color: var(--accent); }
+.typing-setting { display: flex; align-items: center; gap: 8px; }
+.typing-setting input[type="checkbox"] { width: auto; accent-color: var(--vscode-focusBorder); }
+#review-delay { width: 68px; margin-left: auto; }

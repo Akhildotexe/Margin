@@ -5,7 +5,7 @@ const send = (command, value) => vscode.postMessage({ command, value });
 let state = {};
 let editingGoal = false;
 let conversationSignature = '';
-function text(id, value) { $(id).textContent = value || ''; }
+function text(id, value) { if ($(id).textContent !== (value || '')) $(id).textContent = value || ''; }
 function visible(id, condition) { $(id).hidden = !condition; }
 function element(tag, className, value) { const node = document.createElement(tag); if (className) node.className = className; if (value) node.textContent = value; return node; }
 function inline(parent, value) {
@@ -32,7 +32,39 @@ function markdown(parent, value) {
     }
   });
 }
+// Keystrokes update only the current example and note. Keep the lesson, selection and scroll in place.
+function renderTyping(feedback) {
+  const note = !state.settings && feedback?.note;
+  visible('typing-note', !!note);
+  visible('live-status', !note);
+  if (note) {
+    $('typing-note').className = note.kind;
+    text('typing-line', `Line ${note.line}`);
+    text('typing-source', note.source || (note.kind === 'problem' ? 'Diagnostic' : 'Local hint'));
+    text('typing-message', note.detail || note.message);
+    visible('typing-example', !!note.example);
+    text('typing-example', note.example);
+  }
+  const example = state.lesson ? $('steps').querySelector('.step.active pre') : $('observation-code');
+  if (!example) return;
+  const code = (state.lesson?.steps[state.lesson.index]?.code || state.observation?.code || '').trim().replace(/\r\n/g, '\n');
+  const matched = Math.min(feedback?.matched || 0, code.length);
+  example.classList.toggle('matched', !!matched && matched === code.length);
+  if (!matched && !example.querySelector('.typed')) return;
+  example.replaceChildren(element('span', 'typed', code.slice(0, matched)), document.createTextNode(code.slice(matched)));
+  if (state.lesson?.stale && matched && matched === code.length) {
+    text('stale', 'Matches the example. The step still needs a review.');
+  } else if (state.lesson?.stale) {
+    text('stale', staleMessage(state));
+  }
+}
+function staleMessage(next) {
+  if (!next.live || !next.connection.subscription) return 'Your code changed. Choose Check now when you’re ready.';
+  if (next.lesson.steps[next.lesson.index]?.check === 'run') return 'Run this version with ⌘R to check the result.';
+  return 'Keep coding. I’ll check your change when you pause.';
+}
 function render(next) {
+  const openingSettings = next.settings && !state.settings;
   state = next;
   document.body.classList.toggle('tutor-busy', !!next.busy);
   document.body.classList.toggle('tutor-paused', !next.live);
@@ -42,9 +74,10 @@ function render(next) {
   $('live').setAttribute('aria-pressed', String(next.live));
   $('live').title = next.live ? 'Pause live help' : 'Resume live help';
   text('live-status', next.busy || next.liveStatus);
-  $('ask-input').placeholder = next.file ? `What do you want to do in ${next.file}?` : 'What do you want to do?';
+  $('ask-input').placeholder = next.file && next.file.length < 20 ? `Ask about ${next.file}` : 'What do you want to do?';
   $('ask-send').disabled = !!next.busy;
   text('goal-text', next.goal || 'Add your assignment or tell me what you want to learn.');
+  visible('edit-goal', !!next.goal);
   visible('goal-form', editingGoal || !next.goal); visible('goal-text', !editingGoal && !!next.goal);
   if (!editingGoal && document.activeElement !== $('goal-input')) $('goal-input').value = next.goal || '';
   $('references').replaceChildren(...(next.references || []).map(name => {
@@ -59,8 +92,13 @@ function render(next) {
     $('model').replaceChildren(...models.map(model => { const option = element('option', '', model.name || model.id); option.value = model.id; return option; }));
     $('model').dataset.models = JSON.stringify(models);
   }
-  if (document.activeElement !== $('model')) $('model').value = next.model;
-  if (document.activeElement !== $('effort')) $('effort').value = next.effort;
+  if (openingSettings || !$('model').value) $('model').value = next.model;
+  if (openingSettings) {
+    $('effort').value = next.effort;
+    $('typing-hints').checked = !!next.typingHints;
+    $('follow-cursor').checked = !!next.followCursor;
+    $('review-delay').value = String(next.pauseSeconds);
+  }
   visible('welcome', !next.lesson && !next.observation && !next.history.length && !next.settings);
   visible('walkthrough', !!next.lesson);
   if (next.lesson) {
@@ -77,7 +115,7 @@ function render(next) {
       }
       row.append(content); return row;
     }));
-    visible('stale', lesson.stale); text('stale', next.live ? 'Keep coding. I’ll check your change when you pause.' : 'Your code changed. Choose Check now when you’re ready.'); $('show-step').disabled = lesson.stale;
+    visible('stale', lesson.stale); text('stale', staleMessage(next)); $('show-step').disabled = lesson.stale;
     $('check-step').disabled = !!next.busy;
     text('check-step', lesson.steps[lesson.index]?.target === 'code' ? 'Check now' : 'Show target');
     text('show-step', lesson.steps[lesson.index]?.target === 'code' ? 'Point at it' : 'Show me');
@@ -96,21 +134,36 @@ function render(next) {
       const item = element('article', 'message'); item.append(element('div', 'message-role', message.role === 'user' ? 'You' : '✦ Margin'));
       const body = element('div', 'message-body'); markdown(body, message.text); item.append(body); return item;
     }));
-    conversationSignature = signature; if (nearBottom) scroll.scrollTop = scroll.scrollHeight;
+    conversationSignature = signature; if (nearBottom && next.history.length) scroll.scrollTop = scroll.scrollHeight;
   }
   visible('busy', !!next.busy); text('busy-text', next.busy);
   $('send').disabled = !!next.busy; text('run', next.running ? '□ Stop run' : '▷ Run');
   $('connection-dot').className = 'dot' + (next.connection.subscription ? '' : ' paused');
-  text('model-label', next.connection.subscription ? next.model + ' · Codex' : next.connection.message);
+  text('model-label', next.connection.subscription ? next.model + ' · Codex' : next.connection.ready ? 'Sign in with ChatGPT' : 'Tutor settings');
+  $('model-label').title = next.connection.message;
+  visible('model-label', !next.settings);
+  renderTyping(next.feedback);
 }
 document.addEventListener('click', event => { const target = event.target.closest('[data-command]'); if (target && !target.disabled) send(target.dataset.command); });
 $('live').onclick = () => send('live'); $('settings-toggle').onclick = () => send('settings');
 $('edit-goal').onclick = () => { editingGoal = !editingGoal; render(state); if (editingGoal) $('goal-input').focus(); };
 $('goal-form').onsubmit = event => { event.preventDefault(); editingGoal = false; send('goal', $('goal-input').value); };
-$('ask-form').onsubmit = event => { event.preventDefault(); const question = $('ask-input').value.trim(); if (!question || state.busy) return; $('ask-input').value = ''; send('ask', question); };
+$('ask-form').onsubmit = event => {
+  event.preventDefault();
+  const question = $('ask-input').value.trim();
+  if (!question || state.busy) return;
+  if (state.connection?.subscription) $('ask-input').value = '';
+  send('ask', question);
+};
 $('chat-form').onsubmit = event => { event.preventDefault(); const question = $('question').value.trim(); if (!question || state.busy) return; $('question').value = ''; send('chat', question); };
 $('question').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('chat-form').requestSubmit(); } };
-$('save-settings').onclick = () => vscode.postMessage({ command: 'saveSettings', model: $('model').value, effort: $('effort').value });
+$('save-settings').onclick = () => {
+  if ($('review-delay').reportValidity()) vscode.postMessage({ command: 'saveSettings', model: $('model').value, effort: $('effort').value,
+    typingHints: $('typing-hints').checked, followCursor: $('follow-cursor').checked, pauseSeconds: $('review-delay').valueAsNumber });
+};
 $('auth-form').onsubmit = event => { event.preventDefault(); send('authResponse', $('auth-value').value); $('auth-value').value = ''; };
-window.addEventListener('message', event => { if (event.data.type === 'state') render(event.data); });
+window.addEventListener('message', event => {
+  if (event.data.type === 'state') render(event.data);
+  if (event.data.type === 'typing') { state.feedback = event.data.feedback; renderTyping(state.feedback); }
+});
 send('ready');

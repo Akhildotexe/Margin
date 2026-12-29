@@ -17,14 +17,25 @@
 <button type="submit" id="ask-send" title="Walk me through it (Enter)" aria-label="Walk me through it">→</button>
 </form>
 <p id="live-status" class="live-status" role="status"></p>
+<aside id="typing-note" hidden aria-label="Live feedback">
+<div class="section-heading"><strong id="typing-line"></strong><span id="typing-source"></span></div>
+<div id="typing-message"></div><pre id="typing-example" class="code" hidden></pre>
+</aside>
 <main id="scroll-area">
 <section id="settings" hidden aria-label="Tutor settings">
 <div class="section-heading"><h2>Connection</h2><button data-command="settings" class="quiet">Done</button></div>
 <p id="connection-message"></p><p class="muted small">Pi connects through your ChatGPT account and Codex subscription.</p>
 <div class="button-row"><button id="login" data-command="login">Sign in with ChatGPT</button><button data-command="reconnect" class="secondary">Reconnect Pi</button><button id="cancel-login" data-command="cancelLogin" class="secondary" hidden>Cancel sign-in</button></div>
 <form id="auth-form" hidden><label id="auth-label" for="auth-value">Complete sign-in</label><input id="auth-value" type="password" autocomplete="off"><button type="submit">Continue</button></form>
-<label for="model">Model</label><select id="model"></select><label for="effort">Thinking effort</label><select id="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option></select><button id="save-settings">Save settings</button>
-<p class="muted small">Live help shares the current file, its diagnostics, your goal, and attached text with your chosen model. Pause Watching to stop automatic reviews. The tutor cannot edit files or run commands.</p>
+<label for="model">Model</label><select id="model"></select><label for="effort">Thinking effort</label><select id="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option></select>
+<h2 class="feedback-settings">Live feedback</h2>
+<label class="typing-setting"><input id="typing-hints" type="checkbox"> Show local hints while typing</label>
+<p class="muted small">Local hints and example matching work without signing in.</p>
+<label class="typing-setting"><input id="follow-cursor" type="checkbox"> Follow my cursor in the editor</label>
+<p class="muted small">Turn this off to show the pointer only when Margin has a hint.</p>
+<label for="review-delay" class="typing-setting">Review delay in seconds<input id="review-delay" type="number" min="0.4" max="30" step="any" required></label>
+<p class="muted small">After you pause, Codex can review your code, goal, diagnostics and attached context. Pause live help to stop automatic reviews and suggestions.</p>
+<button id="save-settings">Save settings</button>
 </section>
 <section id="walkthrough" hidden aria-label="Walkthrough" class="card">
 <div class="section-heading"><h2 id="lesson-title"></h2><button data-command="end" class="quiet" title="End this walkthrough">End</button></div>
@@ -41,8 +52,8 @@
 </section>
 <section id="goal-section"><div class="section-heading"><h2>Your goal</h2><button id="edit-goal" class="quiet">Edit</button></div><p id="goal-text" class="goal-text"></p><form id="goal-form" hidden><label class="sr-only" for="goal-input">Assignment or learning goal</label><textarea id="goal-input" rows="4" placeholder="What are you trying to build or learn? Paste your assignment here."></textarea><button type="submit">Set goal</button></form><div id="references"></div><button data-command="attach" class="quiet attach">＋ Attach assignment or reference</button></section>
 <section id="welcome">
-<h1>Stuck? Just ask.</h1>
-<p class="muted">Type what you want to do above, or press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>J</kbd> while you code. I’ll point at the exact line and show you what to write, one step at a time, and check each step as you go.</p>
+<h1>Learn as you type</h1>
+<p class="muted">Start coding for quick tips beside your line. Set a goal for a deeper review, or ask Margin to walk you through an edit.</p>
 <div class="shortcuts">
 <div class="shortcut"><span>Ask how to do something</span><span class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>J</kbd></span></div>
 <div class="shortcut"><span>Review my code</span><span class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd></span></div>

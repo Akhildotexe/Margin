@@ -2,7 +2,7 @@
 	"name": "margin-tutor",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "3.3.1",
+	"version": "3.4.0",
 	"publisher": "margin",
 	"license": "MIT",
 	"engines": {
@@ -181,6 +181,16 @@
 					"default": true,
 					"description": "%liveDescription%"
 				},
+				"margin.typingHints": {
+					"type": "boolean",
+					"default": true,
+					"description": "%typingHintsDescription%"
+				},
+				"margin.followCursor": {
+					"type": "boolean",
+					"default": true,
+					"description": "%followCursorDescription%"
+				},
 				"margin.model": {
 					"type": "string",
 					"default": "gpt-5.6-sol",
@@ -209,8 +219,8 @@
 				},
 				"margin.pauseSeconds": {
 					"type": "number",
-					"default": 4,
-					"minimum": 2,
+					"default": 1.2,
+					"minimum": 0.4,
 					"maximum": 30,
 					"description": "%pauseDescription%"
 				}

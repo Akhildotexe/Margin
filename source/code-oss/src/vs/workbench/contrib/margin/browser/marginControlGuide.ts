@@ -7,6 +7,8 @@ import { $, addDisposableListener, EventType, isHTMLElement } from '../../../../
 import { Disposable, DisposableStore, MutableDisposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
 import { IAccessibilityService } from '../../../../platform/accessibility/common/accessibility.js';
+import { MarginPointer } from './marginPointer.js';
+import { Point } from './marginPlacement.js';
 import { ControlSide, placeControlGuide } from './marginControlPlacement.js';
 import './marginControlGuide.css';
 
@@ -23,7 +25,7 @@ export type ControlGuideResult = 'clicked' | 'acknowledged' | 'cancelled' | 'una
 
 /** Excludes tutor surfaces and controls that are hidden, clipped, or outside the workbench. */
 export function isVisibleControl(element: Element | undefined, window: Window): element is HTMLElement {
-	if (!element || !isHTMLElement(element) || !element.isConnected || element.closest('.margin-control-guide, .margin-hint, .margin-pill')) { return false; }
+	if (!element || !isHTMLElement(element) || !element.isConnected || element.closest('.margin-control-guide, .margin-hint, .margin-pill, .margin-note, .margin-pointer')) { return false; }
 	const rect = element.getBoundingClientRect();
 	if (rect.width <= 2 || rect.height <= 2) { return false; }
 	let left = Math.max(0, rect.left), top = Math.max(0, rect.top), right = Math.min(window.innerWidth, rect.right), bottom = Math.min(window.innerHeight, rect.bottom);
@@ -46,10 +48,12 @@ export function isVisibleControl(element: Element | undefined, window: Window): 
 /** A non-modal companion: only the little card receives pointer events. The real control owns its action. */
 export class MarginControlGuide extends Disposable {
 	private readonly node = $('.margin-control-guide');
-	private readonly pointer = $('.margin-control-pointer');
+	private readonly pointer: MarginPointer;
 	private readonly card = $('.margin-control-card');
 	private readonly resume = $('button.margin-control-resume');
 	private readonly recovery = $('.margin-control-recovery');
+	private readonly closeRecovery: HTMLElement;
+	private readonly collapse: HTMLElement;
 	private unavailable = false;
 	private readonly targetStore = this._register(new MutableDisposable<DisposableStore>());
 	private target?: HTMLElement;
@@ -65,18 +69,21 @@ export class MarginControlGuide extends Disposable {
 		private readonly content: ControlGuideContent,
 		private readonly accessibilityService: IAccessibilityService,
 		private readonly finish: (result: ControlGuideResult) => void,
+		private readonly focusEditor: () => boolean,
+		private arrivingFrom?: Point,
 	) {
 		super();
 		this.window = container.ownerDocument.defaultView!;
 		const focused = container.ownerDocument.activeElement;
 		if (isHTMLElement(focused)) { this.previousFocus = focused; }
-		this.node.append(this.pointer, this.card, this.resume, this.recovery);
+		this.pointer = this._register(new MarginPointer(accessibilityService));
+		this.pointer.root.classList.add('margin-control-pointer');
+		this.node.append(this.pointer.root, this.card, this.resume, this.recovery);
 		const recoveryMessage = $('span');
 		recoveryMessage.setAttribute('role', 'status');
 		recoveryMessage.textContent = localize('margin.controlHidden', "Control hidden. Guidance resumes when it returns.");
 		this.recovery.append(recoveryMessage);
-		this.addButton(this.recovery, localize('margin.closeHiddenGuide', "Close"), () => this.complete('cancelled'));
-		this.pointer.setAttribute('aria-hidden', 'true');
+		this.closeRecovery = this.addButton(this.recovery, localize('margin.closeHiddenGuide', "Close"), () => this.complete('cancelled'));
 		this.card.setAttribute('role', 'region');
 		this.card.setAttribute('aria-label', localize('margin.controlGuide', "Margin Guide"));
 		const heading = $('.margin-control-heading');
@@ -84,7 +91,7 @@ export class MarginControlGuide extends Disposable {
 		progress.setAttribute('role', 'status');
 		progress.textContent = localize('margin.controlProgress', "Step {0} of {1}", content.stepIndex + 1, content.stepCount);
 		heading.append(progress);
-		this.addButton(heading, localize('margin.collapseGuide', "Collapse"), () => this.fold());
+		this.collapse = this.addButton(heading, localize('margin.collapseGuide', "Collapse"), () => this.fold());
 		this.addButton(heading, localize('margin.closeGuide', "Close"), () => this.complete('cancelled'));
 		const title = $('strong.margin-control-title'); title.textContent = content.title;
 		const action = $('p.margin-control-action'); action.textContent = content.action;
@@ -107,7 +114,7 @@ export class MarginControlGuide extends Disposable {
 		this._register(addDisposableListener(this.resume, EventType.CLICK, () => {
 			this.folded = false; this.layout();
 			// Resume was explicitly focused by the learner; keep their keyboard position in the card.
-			(this.unavailable ? this.recovery : this.card).querySelector<HTMLElement>('button')?.focus();
+			(this.unavailable ? this.closeRecovery : this.collapse).focus();
 		}));
 		this._register(addDisposableListener(this.node, 'focusin', (event: FocusEvent) => {
 			if (isHTMLElement(event.relatedTarget) && !this.node.contains(event.relatedTarget)) { this.previousFocus = event.relatedTarget; }
@@ -137,9 +144,12 @@ export class MarginControlGuide extends Disposable {
 		this.layout();
 	}
 
-	private addButton(parent: HTMLElement, label: string, action: () => void): void {
+	get pointerPosition(): Point | undefined { return this.pointer.position; }
+
+	private addButton(parent: HTMLElement, label: string, action: () => void): HTMLElement {
 		const button = $('button'); button.setAttribute('type', 'button'); button.textContent = label;
 		parent.append(button); this._register(addDisposableListener(button, EventType.CLICK, action));
+		return button;
 	}
 
 	/** Restore only a still-visible control, and only while focus belongs to this guide. */
@@ -155,14 +165,12 @@ export class MarginControlGuide extends Disposable {
 	}
 
 	private returnFocus(fallback?: HTMLElement, ownsFocus = this.node.contains(this.container.ownerDocument.activeElement)): void {
-		const document = this.container.ownerDocument;
-		if (!document.hasFocus() || !ownsFocus) { return; }
+		if (!this.window.document.hasFocus() || !ownsFocus) { return; }
 		if (this.canRestoreFocus(this.previousFocus)) { this.previousFocus.focus(); return; }
 		if (this.canRestoreFocus(fallback)) { fallback.focus(); return; }
 		// A tab or quick input may have disappeared while the guide was open.
 		// Prefer the editor; never move focus if the learner already left our surface.
-		const editor = this.container.querySelector<HTMLElement>('.monaco-editor textarea, .monaco-editor [tabindex="0"]');
-		if (this.canRestoreFocus(editor ?? undefined)) { editor!.focus(); return; }
+		if (this.focusEditor()) { return; }
 		if (this.canRestoreFocus(this.container)) {
 			const tabIndex = this.container.getAttribute('tabindex');
 			this.container.setAttribute('tabindex', '-1');
@@ -175,7 +183,7 @@ export class MarginControlGuide extends Disposable {
 		const ownsFocus = this.node.contains(this.container.ownerDocument.activeElement);
 		this.folded = true;
 		this.layout();
-		this.returnFocus(this.unavailable ? this.recovery.querySelector<HTMLElement>('button') ?? undefined : this.resume, ownsFocus);
+		this.returnFocus(this.unavailable ? this.closeRecovery : this.resume, ownsFocus);
 	}
 
 	private complete(result: ControlGuideResult): void {
@@ -210,13 +218,13 @@ export class MarginControlGuide extends Disposable {
 		this.recovery.hidden = !this.unavailable;
 		if (this.unavailable) {
 			const ownsFocus = this.node.contains(this.container.ownerDocument.activeElement);
-			this.pointer.hidden = true; this.card.hidden = true; this.resume.hidden = true;
+			this.pointer.hide(); this.card.hidden = true; this.resume.hidden = true;
 			const bounds = this.container.getBoundingClientRect();
 			this.recovery.style.maxWidth = `${Math.max(0, bounds.width - 16)}px`;
 			this.recovery.style.maxHeight = `${Math.max(0, bounds.height - 16)}px`;
 			this.recovery.style.left = '8px'; this.recovery.style.top = '8px';
 			if (ownsFocus && !this.recovery.contains(this.container.ownerDocument.activeElement)) {
-				this.recovery.querySelector<HTMLElement>('button')?.focus();
+				this.closeRecovery.focus();
 			}
 			return;
 		}
@@ -225,9 +233,8 @@ export class MarginControlGuide extends Disposable {
 		this.card.hidden = this.folded; this.resume.hidden = !this.folded;
 		if (recoveryHadFocus) {
 			// Returning controls restore the same step, without acknowledging it.
-			(this.folded ? this.resume : this.card.querySelector<HTMLElement>('button'))?.focus();
+			(this.folded ? this.resume : this.collapse).focus();
 		}
-		this.pointer.hidden = this.folded;
 		const bounds = this.container.getBoundingClientRect();
 		const rect = target.getBoundingClientRect();
 		const x = rect.left - bounds.left, y = rect.top - bounds.top;
@@ -236,6 +243,9 @@ export class MarginControlGuide extends Disposable {
 		surface.style.maxWidth = `${safe.width}px`; surface.style.maxHeight = `${safe.height}px`;
 		const position = placeControlGuide(safe, { x, y, width: rect.width, height: rect.height }, { width: surface.offsetWidth, height: surface.offsetHeight }, this.content.placement);
 		surface.style.left = `${position.x}px`; surface.style.top = `${position.y}px`;
-		this.pointer.style.left = `${x + rect.width / 2}px`; this.pointer.style.top = `${y + rect.height / 2}px`;
+		const tip = { x: Math.min(bounds.width - 20, x + rect.width / 2), y: Math.min(bounds.height - 20, y + rect.height / 2) };
+		surface.style.transformOrigin = Math.max(0, Math.min(position.width, tip.x - position.x)) + 'px ' + Math.max(0, Math.min(position.height, tip.y - position.y)) + 'px';
+		if (this.folded) { this.pointer.hide(); }
+		else { this.pointer.move(tip, 'teach', false, this.arrivingFrom); this.arrivingFrom = undefined; }
 	}
 }

@@ -67,6 +67,13 @@ export class PiClient implements vscode.Disposable {
 			this.pending.get(event.id)?.delta?.(event.text || '');
 		} else if ((event.type === 'done' || event.type === 'error') && event.id) {
 			const pending = this.pending.get(event.id);
+			if (event.type === 'error' && pending && /invalid_refresh_token|invalid_grant|refresh_token_reused|token_expired|(?:token refresh|OAuth refresh).*401/i.test(event.message || '')) {
+				// A stored login can be expired. Stop automatic retries and keep local teaching available.
+				this.subscription = false;
+				this.message = vscode.l10n.t('Sign in again in Tutor Settings to resume Codex reviews. Local hints still work.');
+				for (const request of this.pending.values()) { request.cleanup(); request.reject(new Error(this.message)); }
+				this.pending.clear(); this.changed.fire(); return;
+			}
 			if (pending) {
 				this.pending.delete(event.id); pending.cleanup();
 				if (event.type === 'done') { pending.resolve(event.text || ''); } else { pending.reject(new Error(event.message || vscode.l10n.t('Pi request failed.'))); }
@@ -93,7 +100,7 @@ export class PiClient implements vscode.Disposable {
 	}
 
 	prompt(context: object, signal: AbortSignal, delta?: (text: string) => void): Promise<string> {
-		if (!this.ready || !this.subscription) { return Promise.reject(new Error(vscode.l10n.t('Connect your Codex subscription in Tutor Settings.'))); }
+		if (!this.ready || !this.subscription) { return Promise.reject(new Error(this.message)); }
 		if (signal.aborted) { return Promise.reject(new Error('cancelled')); }
 		const id = randomUUID();
 		return new Promise((resolve, reject) => {
@@ -115,7 +122,7 @@ export class PiClient implements vscode.Disposable {
 	submitLogin(value: string): void { this.write({ type: 'auth_response', value }); this.loginPrompt = ''; this.changed.fire(); }
 	cancelLogin(): void { this.write({ type: 'cancel_login' }); this.loggingIn = false; this.loginPrompt = ''; this.changed.fire(); }
 	private fail(message: string): void {
-		this.ready = false; this.message = message;
+		this.ready = false; this.subscription = false; this.message = message;
 		for (const pending of this.pending.values()) { pending.cleanup(); pending.reject(new Error(message)); }
 		this.pending.clear(); this.changed.fire();
 	}

@@ -3,29 +3,53 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/**
- * Ghost text for the current step: the answer appears where the learner is typing.
- * It is only offered on the step's line or its neighbours, only at the end of a line,
- * and only when what is already typed is a prefix of the step's code. Once the step's line
- * already holds the answer, neighbours are left alone so nothing is duplicated. Nothing is
- * inserted until the learner accepts it.
- */
-export function stepCompletion(code: string, anchorLine: number, cursorLine: number, lineText: string, column: number, anchorText = ''): string | undefined {
-	if (!code.trim() || Math.abs(cursorLine - anchorLine) > 1) { return undefined; }
-	const lines = code.replace(/\s+$/, '').split('\n');
-	if (cursorLine !== anchorLine && anchorText.includes(lines[0].trim())) { return undefined; }
-	const before = lineText.slice(0, column);
-	if (lineText.slice(column).trim()) { return undefined; }
-	const typed = before.trimStart();
-	const indent = before.slice(0, before.length - typed.length);
+/** A literal match is feedback about the example, never proof that the lesson passed. */
+export interface StepMatch {
+	matched: number;
+	total: number;
+	remaining: string;
+}
+
+/** Use the same indentation and prefix for the live card and Tab completion. Only inspect nearby lines. */
+export function matchStep(code: string, anchor: number, line: number, column: number, readLine: (line: number) => string | undefined): StepMatch | undefined {
+	const normalized = code.replace(/\r\n/g, '\n').trimEnd();
+	if (!normalized || anchor < 0 || line < anchor - 1) { return; }
+	const lines = normalized.split('\n');
+	if (line > anchor + lines.length) { return; }
 	const base = /^\s*/.exec(lines[0])![0];
-	const candidate = lines.map((line, index) => {
-		const relative = line.startsWith(base) ? line.slice(base.length) : line.trimStart();
-		return index === 0 ? relative : indent + relative;
-	}).join('\n');
-	if (!typed) { return candidate; }
-	if (!candidate.startsWith(typed) || candidate.length === typed.length) { return undefined; }
-	return candidate.slice(typed.length);
+	const relative = lines.map(text => text.startsWith(base) ? text.slice(base.length) : text.trimStart());
+	if (!relative[0]) { return; }
+	const lineText = readLine(line);
+	if (lineText === undefined || column > lineText.length) { return; }
+	const total = normalized.trimStart().length;
+	const anchorComplete = readLine(anchor)?.includes(relative[0].trim());
+	for (let start = Math.max(0, anchor - 1, line - lines.length + 1); start <= Math.min(line, anchor + 1); start++) {
+		if (start !== anchor && anchorComplete) { continue; }
+		const indent = /^\s*/.exec(readLine(start) ?? '')![0];
+		const index = line - start;
+		if (relative.slice(0, index).some((text, i) => readLine(start + i)?.trimEnd() !== (indent + text).trimEnd())) { continue; }
+		const target = indent + relative[index];
+		const typed = lineText.slice(0, column);
+		const suffix = lineText.slice(column).trimEnd();
+		const complete = lineText.trimEnd() === target.trimEnd();
+		// A closer inserted by Monaco can stay in place. Never replace unrelated text mid-line.
+		const beforeCloser = suffix && target.endsWith(suffix + ';') ? target.slice(0, -1) : target;
+		if (!complete && (!target.startsWith(typed) || !/^[)\]}"']*$/.test(suffix) || !beforeCloser.slice(column).endsWith(suffix))) { continue; }
+		const rest = relative.slice(index + 1).map(text => indent + text);
+		const nextAlreadyPresent = rest.length && readLine(line + 1)?.trimEnd() === rest[0].trimEnd();
+		const tail = !suffix && !nextAlreadyPresent && rest.length ? '\n' + rest.join('\n') : '';
+		const remaining = (complete ? '' : beforeCloser.slice(column, beforeCloser.length - suffix.length)) + tail;
+		const offset = lines.slice(0, index).reduce((size, text) => size + text.length + 1, 0);
+		const matched = offset + (complete ? relative[index].length : Math.max(0, typed.length - indent.length));
+		return { matched: Math.min(total, Math.max(0, matched)), total, remaining };
+	}
+	return;
+}
+
+/** Single-line callers can supply just the current and anchor text. */
+export function stepCompletion(code: string, anchor: number, line: number, text: string, column: number, anchorText = ''): string | undefined {
+	const match = matchStep(code, anchor, line, column, n => n === line ? text : n === anchor ? anchorText : undefined);
+	return match?.remaining || undefined;
 }
 
 /** Model completions are plain text, bounded to three lines, and never repeat what is already typed. */

@@ -19,9 +19,9 @@ export interface LiveContext {
 
 /** Decides from evidence whether the next automatic request should review or check. */
 export function liveAction(context: LiveContext): 'review' | 'check' | undefined {
-	if (!context.live || !context.focused || !context.connected || !context.goal.trim() || context.busy || !context.uri) { return; }
+	if (!context.live || !context.focused || !context.connected || context.busy || !context.uri || !context.code.trim() || context.code.length > 90000) { return; }
 	const lesson = context.lesson;
-	if (!lesson) { return 'review'; }
+	if (!lesson) { return context.goal.trim() ? 'review' : undefined; }
 	if (lesson.uri !== context.uri || lesson.target !== 'code') { return; }
 	if (lesson.check === 'run') {
 		return context.run?.finishedAt && context.run.uri === context.uri && context.run.documentVersion === context.version ? 'check' : undefined;
@@ -35,6 +35,9 @@ export function liveKey(context: LiveContext): string {
 		context.lesson?.index, context.lesson?.check, context.run?.finishedAt]);
 }
 
-export function liveDelay(pauseSeconds: number, lastRequest: number, now: number): number {
-	return Math.max(Math.max(2, pauseSeconds) * 1000, 8000 - (now - lastRequest));
+/** Diagnostics can enrich a scheduled check, but must not restart the learner's typing pause. */
+export function liveDelay(pauseSeconds: number, lastRequest: number, now: number, guided = false, partial = false): number {
+	const pause = Math.max(partial ? 2.5 : 0.4, Math.min(30, pauseSeconds)) * 1000;
+	const cooldown = guided ? 3000 : 8000;
+	return Math.max(pause, lastRequest ? cooldown - (now - lastRequest) : 0);
 }

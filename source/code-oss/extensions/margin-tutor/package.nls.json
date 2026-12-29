@@ -5,10 +5,12 @@
 	"trustDescription": "Tutoring works in restricted mode; running code requires a trusted workspace.",
 	"open": "Open Tutor", "ask": "Ask Margin How To…", "review": "Review My Code", "guide": "Guide Me Step by Step", "skipStep": "Skip the Current Step", "explain": "Explain Selection",
 	"setGoal": "Set Learning Goal", "run": "Run Current File", "tour": "Show Me Around the Workbench", "toggleLive": "Pause or Resume Live Guidance", "settings": "Tutor Settings", "openLab": "Open Original Lab 8-2",
-	"liveDescription": "After you pause, offer a small in-editor hint and automatically check changes in guided lessons. Shares active code, selection, goal, diagnostics, and recent Margin run output with Codex through Pi. The tutor never edits or executes code for you.",
+	"liveDescription": "Show local hints while typing. With a goal or lesson, Margin can also send your active code, selection, goal, diagnostics, attached references, recent conversation and run evidence to Codex through Pi for automatic review.",
+	"typingHintsDescription": "Show tips, nearby language errors and example progress while typing. These hints work locally without a goal or sign-in. Pause live guidance to stop all automatic help.",
+	"followCursorDescription": "Let Margin’s pointer follow your mouse and typing inside the active editor. Turn this off to show the pointer only when it has a hint. Reduce Motion also turns off following.",
 	"modelDescription": "Codex subscription model to use through Pi.",
 	"effortDescription": "Reasoning effort for tutor responses.",
 	"inlineSuggestionsDescription": "Show suggestions as ghost text while you type: the current step's code on its line, otherwise a short continuation toward your goal from a fast Codex model. Press Tab to accept; keep typing to ignore.",
 	"suggestModelDescription": "Codex subscription model used for inline suggestions while typing. A fast model keeps them responsive.",
-	"pauseDescription": "Seconds to wait after typing before offering a hint or checking a guided step. Automatic requests are limited to one every 8 seconds and identical context is not repeatedly sent."
+	"pauseDescription": "Seconds to wait after typing before a Codex review. Local tips appear sooner. Automatic reviews are spaced 8 seconds apart, or 3 seconds for guided checks. Margin waits at least 2.5 seconds on a partially typed example."
 }

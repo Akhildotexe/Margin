@@ -23,7 +23,9 @@ import { registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/
 import { isVisibleControl, MarginControlGuide } from './marginControlGuide.js';
 import { findOnboardingTarget, ONBOARDING_TARGET_ATTR } from '../../onboarding/browser/spotlight/onboardingTarget.js';
 import { MarginGuidance, MarginHint } from './marginHint.js';
+import { MarginTyping } from './marginNote.js';
 import { MarginPill, MarginStatus, marginStates } from './marginPill.js';
+import { Point } from './marginPlacement.js';
 import './margin.css';
 
 interface MarginTarget {
@@ -69,6 +71,7 @@ class MarginWorkbenchContribution extends Disposable {
 	private hintUri = '';
 	private setRange?: (range: Range, explanation: string) => void;
 	private pill?: MarginPill;
+	private lastControl?: { at: Point; index: number; time: number };
 	private status: MarginStatus = { state: 'idle' };
 	private readonly hintFocused: ReturnType<typeof MarginHintFocused.bindTo>;
 
@@ -89,11 +92,12 @@ class MarginWorkbenchContribution extends Disposable {
 			handler: () => this.hint?.foldAndReturn()
 		}));
 		this._register(CommandsRegistry.registerCommand('margin.internal.annotate', (_accessor, guide: MarginGuidance) => this.annotate(guide)));
-		this._register(CommandsRegistry.registerCommand('margin.internal.clear', () => { this.annotation.clear(); this.spotlight.clear(); }));
+		this._register(CommandsRegistry.registerCommand('margin.internal.clear', () => { this.pill?.setTyping(undefined); this.annotation.clear(); this.spotlight.clear(); }));
+		this._register(CommandsRegistry.registerCommand('margin.internal.typing', (_accessor, feedback: MarginTyping) => this.setTyping(feedback)));
 		this._register(CommandsRegistry.registerCommand('margin.internal.settle', (_accessor, args?: { dismiss?: boolean }) => this.settle(args)));
 		this._register(CommandsRegistry.registerCommand('margin.internal.status', (_accessor, status: MarginStatus) => this.setStatus(status)));
 		this._register(CommandsRegistry.registerCommand('margin.internal.pointAt', (_accessor, target: MarginTarget) => this.pointAt(target)));
-		this._register(this.editorService.onDidActiveEditorChange(() => { this.annotation.clear(); this.spotlight.clear(); this.attachPill(); }));
+		this._register(this.editorService.onDidActiveEditorChange(() => { this.pill?.setTyping(undefined); this.annotation.clear(); this.spotlight.clear(); this.attachPill(); }));
 		this.attachPill();
 	}
 
@@ -108,6 +112,7 @@ class MarginWorkbenchContribution extends Disposable {
 		}
 		const end = Math.max(guide.line, Math.min(Number.isInteger(guide.endLine) ? guide.endLine : guide.line, model.getLineCount()));
 		const range = new Range(guide.line, 1, end, model.getLineMaxColumn(end));
+		this.pill?.setTyping(undefined);
 		if (this.hint && this.hint.editor === editor && this.hintUri === guide.uri) {
 			// Same file, newer step: morph in place instead of blinking a fresh card.
 			this.setRange?.(range, guide.explanation); this.hint.update(guide);
@@ -121,7 +126,7 @@ class MarginWorkbenchContribution extends Disposable {
 					hoverMessage: { value: explanation.slice(0, 1200), isTrusted: false } }
 			}]);
 			this.setRange = setRange; setRange(range, guide.explanation);
-			const hint = store.add(new MarginHint(editor, guide, this.commandService, this.hoverService, this.accessibilityService, this.clipboardService, () => this.annotation.clear(), focused => this.hintFocused.set(focused)));
+			const hint = store.add(new MarginHint(editor, guide, this.commandService, this.hoverService, this.accessibilityService, this.clipboardService, () => this.annotation.clear(), focused => this.hintFocused.set(focused), this.pill?.pointerPosition));
 			this.hint = hint; this.hintUri = guide.uri; this.pill?.setHidden(true);
 			store.add(toDisposable(() => { decoration.clear(); this.hint = undefined; this.hintUri = ''; this.setRange = undefined; this.pill?.setHidden(false); }));
 			store.add(editor.onDidChangeModel(() => this.annotation.clear()));
@@ -131,7 +136,7 @@ class MarginWorkbenchContribution extends Disposable {
 				if (!current || !tracked) { this.annotation.clear(); return; }
 				const line = this.relocate(current, tracked, hint.quote);
 				if (tracked.startLineNumber !== line || tracked.endLineNumber !== line) { setRange(new Range(line, 1, line, current.getLineMaxColumn(line)), hint.explanationText); }
-				hint.setLine(line); hint.setPending(true);
+				hint.setLine(line); hint.setPending(false);
 			}));
 		}
 		if (guide.reveal) { editor.revealRangeInCenterIfOutsideViewport(range); }
@@ -156,7 +161,26 @@ class MarginWorkbenchContribution extends Disposable {
 
 	private setStatus(status: MarginStatus): void {
 		if (!status || !marginStates.includes(status.state)) { return; }
-		this.status = { state: status.state }; this.pill?.setStatus(this.status);
+		this.status = { state: status.state, checking: status.checking === true, follow: status.follow === true, quietUntil: typeof status.quietUntil === 'number' ? status.quietUntil : 0 };
+		this.pill?.setStatus(this.status);
+		this.hint?.setPending(status.state === 'thinking' && !!this.status.checking);
+	}
+
+	private setTyping(feedback: MarginTyping): boolean {
+		const editor = getCodeEditor(this.editorService.activeTextEditorControl);
+		const model = editor?.getModel();
+		if (!feedback || !editor || !model || feedback.uri !== model.uri.toString() || feedback.version !== model.getVersionId()) { return false; }
+		const note = feedback.note;
+		if (note && (!Number.isInteger(note.line) || note.line < 1 || note.line > model.getLineCount() ||
+			!['tip', 'problem', 'cleared'].includes(note.kind) || typeof note.message !== 'string' ||
+			(note.example !== undefined && typeof note.example !== 'string') || (note.source !== undefined && typeof note.source !== 'string') ||
+			(note.detail !== undefined && typeof note.detail !== 'string'))) { return false; }
+		if (this.hint?.editor === editor) {
+			this.hint.setTyping(feedback);
+		} else if (this.pill?.editor === editor) {
+			this.pill.setTyping(feedback);
+		}
+		return true;
 	}
 
 	private attachPill(): void {
@@ -233,12 +257,24 @@ class MarginWorkbenchContribution extends Disposable {
 		}
 		if (cancelled) { return 'cancelled'; }
 		if (!target) { store.dispose(); return 'unavailable'; }
+		this.annotation.clear();
+		this.pill?.setHidden(true);
+		store.add(toDisposable(() => this.pill?.setHidden(!!this.hint)));
 		return new Promise<string>(resolve => {
 			let settled = false;
-			const finish = (result: string) => { if (!settled) { settled = true; resolve(result); store.dispose(); } };
-			store.add(toDisposable(() => finish('cancelled')));
 			const count = Math.max(1, Math.min(6, Number.isInteger(request.stepCount) ? request.stepCount! : 1));
 			const index = Math.max(0, Math.min(count - 1, Number.isInteger(request.stepIndex) ? request.stepIndex! : 0));
+			const from = this.lastControl && this.lastControl.index + 1 === index && Date.now() - this.lastControl.time < 1500 ? this.lastControl.at : undefined;
+			this.lastControl = undefined;
+			const finish = (result: string) => {
+				if (settled) { return; }
+				settled = true;
+				if (result === 'clicked' && guide.pointerPosition && index + 1 < count) {
+					this.lastControl = { at: guide.pointerPosition, index, time: Date.now() };
+				}
+				resolve(result); store.dispose();
+			};
+			store.add(toDisposable(() => finish('cancelled')));
 			const typing = target!.tagName === 'INPUT' || target!.tagName === 'TEXTAREA' || request.target === 'quickInput' || request.target === 'settingsSearch';
 			const guide = store.add(new MarginControlGuide(this.layoutService.getContainer(window), locate, {
 				title: request.title?.slice(0, 120) ?? localize('margin.tryControl', "Try This Control"),
@@ -246,7 +282,11 @@ class MarginWorkbenchContribution extends Disposable {
 				explanation: request.explanation?.slice(0, 1600) ?? '',
 				stepIndex: index, stepCount: count, typing,
 				placement: isPanel || request.target === 'statusBar' ? 'above' : below.has(request.target) ? 'below' : 'right'
-			}, this.accessibilityService, finish));
+			}, this.accessibilityService, finish, () => {
+				const editor = getCodeEditor(this.editorService.activeTextEditorControl);
+				if (editor?.getDomNode()?.ownerDocument !== window.document) { return false; }
+				editor.focus(); return editor.hasTextFocus();
+			}, from));
 			store.add(this.layoutService.onDidLayoutContainer(() => guide.scheduleLayout()));
 		});
 	}
