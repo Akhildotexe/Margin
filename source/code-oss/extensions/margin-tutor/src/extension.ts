@@ -93,7 +93,10 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 				if (event.uris.some(uri => uri.toString() === this.editor?.document.uri.toString())) { this.refresh(); this.scheduleReview(); }
 			}),
 			vscode.window.onDidChangeWindowState(state => { if (!state.focused) { this.stop(); } else { this.scheduleReview(); } }),
-			vscode.workspace.onDidChangeConfiguration(event => { if (event.affectsConfiguration('margin')) { if (!this.live) { this.stop(); void vscode.commands.executeCommand('margin.internal.clear'); } this.refresh(); this.scheduleReview(); } }),
+			vscode.workspace.onDidChangeConfiguration(event => {
+				if (event.affectsConfiguration('margin')) { if (!this.live) { this.stop(); void vscode.commands.executeCommand('margin.internal.clear'); } this.refresh(); this.scheduleReview(); }
+				else if (event.affectsConfiguration('workbench.reduceMotion')) { this.refresh(); }
+			}),
 			vscode.tasks.onDidEndTaskProcess(event => {
 				if (event.execution !== this.task || !this.runEvidence) { return; }
 				this.runEvidence.exitCode = event.exitCode; this.runEvidence.finishedAt = new Date().toISOString();
@@ -202,6 +205,7 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		this.status.tooltip = this.busy || (this.live ? vscode.l10n.t('Margin Tutor · Watching while you learn') : vscode.l10n.t('Margin Tutor · Live feedback paused'));
 		const doc = this.editor?.document;
 		void this.view?.webview.postMessage({ type: 'state', goal: this.goal, live: this.live, busy: this.busy, error: this.error, notice: this.notice,
+			reduceMotion: vscode.workspace.getConfiguration('workbench').get('reduceMotion') === 'on',
 			file: doc ? basename(doc.fileName) : '', language: doc?.languageId || '', diagnostics: doc ? vscode.languages.getDiagnostics(doc.uri).length : 0,
 			liveStatus: this.liveStatus || (this.live ? (this.goal ? vscode.l10n.t('Watching your code · hints appear beside the line') : vscode.l10n.t('Set a goal to start live tutoring')) : vscode.l10n.t('Live tutoring paused')),
 			lesson: this.lesson, observation: this.observation, history: this.history, references: this.references.map(item => item.name),

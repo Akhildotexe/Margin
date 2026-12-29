@@ -2,35 +2,58 @@
  *  Copyright (c) Microsoft Corporation. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
-
-.monaco-editor .margin-teaching-line {
-	background: color-mix(in srgb, var(--vscode-editorInfo-foreground) 8%, transparent);
+.monaco-editor .margin-teaching-line { background: color-mix(in srgb, var(--vscode-editorInfo-foreground) 5%, transparent); }
+.monaco-editor .margin-teaching-gutter { border-left: 2px solid color-mix(in srgb, var(--vscode-editorInfo-foreground) 70%, transparent); border-radius: 2px; }
+.monaco-editor .margin-teaching-gutter::after { content: ''; display: block; width: 4px; height: 4px; margin: 6px 0 0 -3px; border-radius: 50%; background: var(--vscode-editorInfo-foreground); animation: margin-anchor-settle 420ms cubic-bezier(.16,1,.3,1) 1; }
+.margin-hint {
+	--margin-accent: var(--vscode-textLink-foreground); --margin-radius: 20px;
+	position: absolute; box-sizing: border-box; z-index: 20;
+	color: var(--vscode-editorWidget-foreground); font: 13px/20px -apple-system, BlinkMacSystemFont, var(--vscode-font-family);
+	border-radius: var(--margin-radius); isolation: isolate;
 }
-.monaco-editor .margin-teaching-gutter {
-	border-left: 2px solid var(--vscode-editorInfo-foreground);
-}
-.margin-coach-zone { padding: 8px 16px 8px 0; box-sizing: border-box; }
-.margin-coach-card {
-	box-sizing: border-box; max-width: 760px; max-height: 344px; overflow: auto;
-	padding: 12px 16px; border: 1px solid var(--vscode-editorWidget-border);
-	border-left: 2px solid var(--vscode-editorInfo-foreground);
-	border-radius: var(--vscode-cornerRadius-large, 8px);
-	background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground);
-	font-family: var(--vscode-font-family); font-size: var(--vscode-fontSize-body1, 13px); line-height: 1.5;
-}
-.margin-coach-heading { display: flex; align-items: center; gap: 8px; }
-.margin-coach-heading > .codicon-lightbulb { color: var(--vscode-editorInfo-foreground); }
-.margin-coach-heading strong { font-weight: 600; }
-.margin-coach-source { margin-left: auto; font-size: 11px; color: var(--vscode-descriptionForeground); white-space: nowrap; }
-.margin-coach-close { background: transparent; color: var(--vscode-descriptionForeground); border: 0; cursor: pointer; padding: 4px; border-radius: 4px; }
-.margin-coach-close:hover { background: var(--vscode-toolbar-hoverBackground); }
-.margin-coach-close:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
-.margin-coach-card p { margin: 8px 0; white-space: normal; }
-.margin-coach-card p[hidden] { display: none; }
-.margin-coach-card.compact { max-width: 680px; padding: 8px 12px; }
-.margin-coach-card.success { border-left-color: var(--vscode-testing-iconPassed); }
-.margin-coach-card.success .codicon-lightbulb { color: var(--vscode-testing-iconPassed); }
-.margin-coach-card.compact .margin-coach-action { color: var(--vscode-editorWidget-foreground); }
-.margin-coach-card .margin-coach-action { color: var(--vscode-descriptionForeground); }
-.margin-coach-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.margin-coach-actions .monaco-button { width: auto; padding: 4px 12px; font-size: 12px; }
+.margin-hint [hidden] { display: none !important; }
+.margin-hint-surface { position: absolute; inset: 0; z-index: -1; border-radius: inherit; transform-origin: top left;
+	border: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 12%, transparent);
+	background: color-mix(in srgb, var(--vscode-editorWidget-background) 96%, transparent);
+	box-shadow: 0 12px 32px color-mix(in srgb, var(--vscode-widget-shadow, #000) 32%, transparent), 0 2px 6px color-mix(in srgb, var(--vscode-widget-shadow, #000) 20%, transparent), inset 0 1px 0 color-mix(in srgb, var(--vscode-editorWidget-foreground) 5%, transparent);
+	backdrop-filter: blur(18px); }
+.margin-hint.opaque .margin-hint-surface { background: var(--vscode-editorWidget-background); backdrop-filter: none; }
+.margin-hint-content { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; border-radius: inherit; }
+.margin-hint-header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 4px 16px; flex-shrink: 0; }
+.margin-hint-identity { font-size: 11px; font-weight: 600; color: var(--vscode-descriptionForeground); white-space: nowrap; }
+.margin-hint-mark { width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; position: relative; background: color-mix(in srgb, var(--margin-accent) 12%, transparent); color: var(--margin-accent); }
+.margin-hint-mark::before { content: ''; position: absolute; inset: 5px; border: 1.5px solid currentColor; border-radius: 50%; }
+.margin-hint-mark::after { content: ''; position: absolute; width: 3px; height: 3px; border-radius: 50%; top: 4px; right: 4px; background: currentColor; }
+.margin-hint-mark svg { width: 20px; height: 20px; display: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.margin-hint.success { --margin-accent: var(--vscode-testing-iconPassed); }
+.margin-hint.success .margin-hint-mark::before, .margin-hint.success .margin-hint-mark::after { display: none; }
+.margin-hint.success .margin-hint-mark svg { display: block; }
+.margin-hint.success .margin-hint-mark path { stroke-dasharray: 22; stroke-dashoffset: 0; animation: margin-check 320ms cubic-bezier(.25,1,.5,1) 1; }
+.margin-hint button { appearance: none; font: inherit; border: 0; cursor: pointer; color: inherit; background: transparent; padding: 0; transition: background-color 130ms ease-out, color 130ms ease-out, transform 100ms cubic-bezier(.2,.8,.2,1); }
+.margin-hint button:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.margin-hint button:active { transform: scale(.96); }
+.margin-hint .margin-hint-icon { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; color: var(--vscode-descriptionForeground); flex-shrink: 0; }
+.margin-hint .margin-hint-icon:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+.margin-hint .margin-hint-location { font-size: 11px; margin-left: auto; padding: 2px 6px; border-radius: 6px; white-space: nowrap; color: var(--vscode-descriptionForeground); }
+.margin-hint .margin-hint-location:hover { color: var(--margin-accent); background: color-mix(in srgb, var(--margin-accent) 8%, transparent); }
+.margin-hint-body { padding: 4px 16px 0; overflow: auto; min-height: 0; scrollbar-width: thin; overflow-wrap: anywhere; }
+.margin-hint-title { display: block; font-size: 13px; line-height: 20px; font-weight: 600; margin: 0 0 6px; }
+.margin-hint-body p { margin: 0; font-size: 13px; line-height: 20px; font-weight: 400; white-space: normal; }
+.margin-hint-body .margin-hint-explanation { margin-top: 12px; padding-top: 12px; color: var(--vscode-descriptionForeground); border-top: 1px solid color-mix(in srgb, var(--vscode-editorWidget-foreground) 8%, transparent); }
+.margin-hint-footer { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 12px 12px 16px; }
+.margin-hint .margin-hint-button { border-radius: 999px; padding: 4px 10px; font-size: 11px; line-height: 20px; color: var(--vscode-foreground); background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 6%, transparent); white-space: nowrap; }
+.margin-hint .margin-hint-button:hover { background: color-mix(in srgb, var(--vscode-editorWidget-foreground) 12%, transparent); }
+.margin-hint .margin-hint-button.primary { color: var(--margin-accent); background: color-mix(in srgb, var(--margin-accent) 10%, transparent); }
+.margin-hint .margin-hint-button.primary:hover { background: color-mix(in srgb, var(--margin-accent) 18%, transparent); }
+.margin-hint .margin-hint-button.quiet { margin-left: auto; background: transparent; color: var(--vscode-descriptionForeground); }
+.margin-hint.folded { --margin-radius: 999px; }
+.margin-hint .margin-hint-pill { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 36px; padding: 6px 12px; border-radius: inherit; font-size: 11px; line-height: 20px; }
+.margin-hint-pill::before { content: ''; width: 5px; height: 5px; background: var(--margin-accent); margin-right: 8px; border-radius: 50%; }
+.margin-hint-pill:hover { background: color-mix(in srgb, var(--margin-accent) 6%, transparent); }
+.hc-black .margin-hint-surface, .hc-light .margin-hint-surface { background: var(--vscode-editorWidget-background); border-color: var(--vscode-contrastBorder); backdrop-filter: none; box-shadow: none; }
+.hc-black .margin-hint-button, .hc-light .margin-hint-button { outline: 1px solid var(--vscode-contrastBorder); }
+@keyframes margin-anchor-settle { from { opacity: 0; transform: scale(2); } to { opacity: 1; transform: scale(1); } }
+@keyframes margin-check { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
+.monaco-reduce-motion .margin-hint *, .monaco-reduce-motion .margin-teaching-gutter::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .margin-hint *, .monaco-editor .margin-teaching-gutter::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .margin-hint-surface { background: var(--vscode-editorWidget-background); backdrop-filter: none; } }

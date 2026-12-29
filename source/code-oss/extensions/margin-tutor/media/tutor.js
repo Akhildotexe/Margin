@@ -34,6 +34,9 @@ function markdown(parent, value) {
 }
 function render(next) {
   state = next;
+  document.body.classList.toggle('tutor-busy', !!next.busy);
+  document.body.classList.toggle('tutor-paused', !next.live);
+  document.body.classList.toggle('reduce-motion', !!next.reduceMotion);
   text('file-label', next.file || 'Open a source file');
   $('live').replaceChildren(element('span', 'dot' + (next.live ? '' : ' paused')), document.createTextNode(next.live ? 'Watching' : 'Paused'));
   $('live').setAttribute('aria-pressed', String(next.live));
