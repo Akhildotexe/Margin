@@ -1,5 +1,5 @@
 // Learning goal: calculate the average score using a for…of loop.
-// Set this goal in the Tutor panel, then choose “Guide me”.
+// Set your goal once. Hints follow your edits when you pause.
 
 const scores: number[] = [82, 95, 71, 88];
 let total = 0;

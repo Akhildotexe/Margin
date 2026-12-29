@@ -37,6 +37,7 @@ function render(next) {
   text('file-label', next.file || 'Open a source file');
   $('live').replaceChildren(element('span', 'dot' + (next.live ? '' : ' paused')), document.createTextNode(next.live ? 'Watching' : 'Paused'));
   $('live').setAttribute('aria-pressed', String(next.live));
+  text('live-status', next.busy || next.liveStatus);
   text('goal-text', next.goal || 'Add your assignment or tell me what you want to learn.');
   visible('goal-form', editingGoal || !next.goal); visible('goal-text', !editingGoal && !!next.goal);
   if (!editingGoal && document.activeElement !== $('goal-input')) $('goal-input').value = next.goal || '';
@@ -65,9 +66,9 @@ function render(next) {
       if (index === lesson.index) { content.append(element('p', '', step.explanation), element('p', 'next-action', step.action)); }
       row.append(content); return row;
     }));
-    visible('stale', lesson.stale); $('show-step').disabled = lesson.stale;
+    visible('stale', lesson.stale); text('stale', next.live ? 'Keep coding. I’ll check your change when you pause.' : 'Your code changed. Choose Check now when you’re ready.'); $('show-step').disabled = lesson.stale;
     $('check-step').disabled = !!next.busy;
-    text('check-step', lesson.steps[lesson.index]?.target === 'code' ? 'Check my change' : 'Show target');
+    text('check-step', lesson.steps[lesson.index]?.target === 'code' ? 'Check now' : 'Show target');
   }
   visible('observation', !!next.observation && !next.lesson);
   if (next.observation) { text('observation-title', next.observation.title); text('observation-text', next.observation.explanation); text('observation-action', next.observation.action); }

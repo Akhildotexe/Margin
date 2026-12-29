@@ -30,6 +30,10 @@ interface MarginGuidance {
 	action: string;
 	mode: 'watch' | 'guide';
 	reveal?: boolean;
+	compact?: boolean;
+	success?: boolean;
+	stepIndex?: number;
+	stepCount?: number;
 }
 
 interface MarginTarget {
@@ -91,33 +95,64 @@ class MarginWorkbenchContribution extends Disposable {
 		store.add(toDisposable(() => decoration.clear()));
 		const zone = $('.margin-coach-zone');
 		const card = append(zone, $('.margin-coach-card'));
+		card.classList.toggle('compact', !!guide.compact);
+		card.classList.toggle('success', !!guide.success);
 		card.setAttribute('role', 'complementary');
 		card.setAttribute('aria-label', localize('margin.inline.label', "Margin Tutor"));
 		const header = append(card, $('.margin-coach-heading'));
 		append(header, $('span.codicon.codicon-lightbulb')).setAttribute('aria-hidden', 'true');
 		append(header, $('strong')).textContent = guide.title.slice(0, 120);
 		const label = append(header, $('span.margin-coach-source'));
-		label.textContent = guide.mode === 'guide' ? localize('margin.guided', "Guided Step") : localize('margin.live', "Live Guidance");
+		label.textContent = guide.success ? localize('margin.progress', "Progress") : guide.mode === 'guide' && guide.stepCount
+			? localize('margin.stepCount', "Step {0} of {1}", (guide.stepIndex || 0) + 1, guide.stepCount)
+			: localize('margin.smallHint', "Small Hint");
 		const close = append(header, $('button.margin-coach-close.codicon.codicon-close'));
 		close.setAttribute('aria-label', localize('margin.dismiss', "Dismiss Guidance"));
 		store.add(this.hoverService.setupDelayedHover(close, { content: localize('margin.dismiss', "Dismiss Guidance") }));
-		store.add(addDisposableListener(close, EventType.CLICK, () => this.annotation.clear()));
+		store.add(addDisposableListener(close, EventType.CLICK, () => { this.annotation.clear(); void this.commandService.executeCommand('margin.dismissHint'); }));
 		const explanation = append(card, $('p'));
 		explanation.textContent = guide.explanation.slice(0, 1600);
+		explanation.hidden = !!guide.compact;
 		const action = append(card, $('p.margin-coach-action'));
 		action.textContent = guide.action.slice(0, 500);
 		const buttons = append(card, $('.margin-coach-actions'));
-		for (const [label, command, secondary] of [
-			[localize('margin.check', "Check My Change"), 'margin.checkStep', false],
-			[localize('margin.hint', "Another Hint"), 'margin.moreHint', true],
-			[localize('margin.speak', "Read Aloud"), 'margin.speak', true]
+		const why = store.add(new Button(buttons, { ...defaultButtonStyles, secondary: true }));
+		why.label = explanation.hidden ? localize('margin.why', "Why?") : localize('margin.less', "Less Detail");
+		why.element.setAttribute('aria-expanded', String(!explanation.hidden));
+		store.add(why.onDidClick(() => {
+			explanation.hidden = !explanation.hidden;
+			why.label = explanation.hidden ? localize('margin.why', "Why?") : localize('margin.less', "Less Detail");
+			why.element.setAttribute('aria-expanded', String(!explanation.hidden));
+			resize();
+		}));
+		for (const [label, command] of [
+			[localize('margin.hint', "Another Hint"), 'margin.moreHint'],
+			[localize('margin.pause', "Pause Tutor"), 'margin.toggleLive']
 		] as const) {
-			const button = store.add(new Button(buttons, { ...defaultButtonStyles, secondary }));
+			if (guide.success && command === 'margin.moreHint') { continue; }
+			const button = store.add(new Button(buttons, { ...defaultButtonStyles, secondary: true }));
 			button.label = label;
 			store.add(button.onDidClick(() => this.commandService.executeCommand(command)));
 		}
 		let zoneId = '';
-		editor.changeViewZones(accessor => { zoneId = accessor.addZone({ afterLineNumber: end, heightInPx: 180, domNode: zone, suppressMouseDown: false }); });
+		// Reserve space with a view zone, but render interactive content as an overlay.
+		// Monaco intentionally hides raw view zones from assistive technology.
+		zone.style.position = 'absolute';
+		const overlay = { getId: () => 'margin.inline-tutor', getDomNode: () => zone, getPosition: () => null };
+		editor.addOverlayWidget(overlay);
+		store.add(toDisposable(() => editor.removeOverlayWidget(overlay)));
+		const viewZone = { afterLineNumber: end, heightInPx: guide.compact ? 120 : 180, domNode: $('.margin-coach-spacer'),
+			onDomNodeTop: (top: number) => { zone.style.top = `${top}px`; } };
+		const resize = () => {
+			const height = Math.min(360, Math.max(100, card.scrollHeight + 16));
+			if (height !== viewZone.heightInPx && zoneId) { viewZone.heightInPx = height; editor.changeViewZones(accessor => accessor.layoutZone(zoneId)); }
+		};
+		const layout = () => { const info = editor.getLayoutInfo(); zone.style.left = `${info.contentLeft}px`; zone.style.width = `${info.contentWidth}px`; resize(); };
+		store.add(editor.onDidLayoutChange(layout)); layout();
+		editor.changeViewZones(accessor => { zoneId = accessor.addZone(viewZone); });
+		const observer = new ResizeObserver(() => resize()); observer.observe(card);
+		store.add(toDisposable(() => observer.disconnect()));
+		resize();
 		store.add(toDisposable(() => editor.changeViewZones(accessor => accessor.removeZone(zoneId))));
 		// A keystroke invalidates the range immediately; the tutor re-evaluates after a pause.
 		store.add(editor.onDidChangeModelContent(() => this.annotation.clear()));

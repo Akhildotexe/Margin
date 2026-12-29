@@ -5,8 +5,8 @@
 	"trustDescription": "Tutoring works in restricted mode; running code requires a trusted workspace.",
 	"open": "Open Tutor", "review": "Review My Code", "guide": "Guide Me Step by Step", "explain": "Explain Selection",
 	"setGoal": "Set Learning Goal", "run": "Run Current File", "tour": "Show Me Around the Workbench", "toggleLive": "Pause or Resume Live Guidance", "settings": "Tutor Settings", "openLab": "Open Original Lab 8-2",
-	"liveDescription": "After you pause, share the active code, selection, goal, diagnostics, and recent Margin run output with Codex through Pi. The tutor never edits or executes code for you.",
+	"liveDescription": "After you pause, offer a small in-editor hint and automatically check changes in guided lessons. Shares active code, selection, goal, diagnostics, and recent Margin run output with Codex through Pi. The tutor never edits or executes code for you.",
 	"modelDescription": "Codex subscription model to use through Pi.",
 	"effortDescription": "Reasoning effort for tutor responses.",
-	"pauseDescription": "Seconds to wait after typing before considering a review. Automatic requests are limited to one every 20 seconds."
+	"pauseDescription": "Seconds to wait after typing before offering a hint or checking a guided step. Automatic requests are limited to one every 8 seconds and identical context is not repeatedly sent."
 }
