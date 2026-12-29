@@ -1,6 +1,6 @@
 {
 	"displayName": "Margin Tutor",
-	"description": "A tutor inside the real workbench. Ask how to do something and Margin points at the exact line, shows you what to write, and follows your edits step by step, powered by Pi and your Codex subscription.",
+	"description": "A tutor inside the real workbench. Ask how to do something and Margin points at the exact line, shows you what to write, and follows your edits step by step, with ChatGPT or the Claude API.",
 	"viewTitle": "Tutor",
 	"trustDescription": "Tutoring works in restricted mode; running code requires a trusted workspace.",
 	"open": "Open Tutor", "ask": "Ask Margin How To…", "review": "Review My Code", "guide": "Guide Me Step by Step", "skipStep": "Skip the Current Step", "explain": "Explain Selection",

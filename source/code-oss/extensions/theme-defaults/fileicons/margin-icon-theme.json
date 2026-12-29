@@ -1,1 +1,162 @@
-{"iconDefinitions":{"_folder":{"iconPath":"./margin/folder.svg"},"_folder_open":{"iconPath":"./margin/folder-open.svg"},"_file":{"iconPath":"./margin/file.svg"},"_python":{"iconPath":"./margin/python.svg"},"_javascript":{"iconPath":"./margin/javascript.svg"},"_typescript":{"iconPath":"./margin/typescript.svg"},"_swift":{"iconPath":"./margin/swift.svg"},"_java":{"iconPath":"./margin/java.svg"},"_c":{"iconPath":"./margin/c.svg"},"_go":{"iconPath":"./margin/go.svg"},"_shell":{"iconPath":"./margin/shell.svg"},"_web":{"iconPath":"./margin/web.svg"},"_style":{"iconPath":"./margin/style.svg"},"_data":{"iconPath":"./margin/data.svg"},"_text":{"iconPath":"./margin/text.svg"},"_image":{"iconPath":"./margin/image.svg"}},"file":"_file","folder":"_folder","folderExpanded":"_folder_open","rootFolder":"_folder","rootFolderExpanded":"_folder_open","fileExtensions":{"py":"_python","pyw":"_python","ipynb":"_python","js":"_javascript","mjs":"_javascript","cjs":"_javascript","jsx":"_javascript","ts":"_typescript","mts":"_typescript","cts":"_typescript","tsx":"_typescript","swift":"_swift","java":"_java","kt":"_java","c":"_c","h":"_c","cpp":"_c","cc":"_c","hpp":"_c","cs":"_c","m":"_c","go":"_go","rs":"_go","rb":"_go","php":"_go","sh":"_shell","zsh":"_shell","bash":"_shell","fish":"_shell","ps1":"_shell","html":"_web","htm":"_web","vue":"_web","svelte":"_web","css":"_style","scss":"_style","less":"_style","json":"_data","jsonc":"_data","yaml":"_data","yml":"_data","toml":"_data","xml":"_data","csv":"_data","ini":"_data","env":"_data","lock":"_data","md":"_text","markdown":"_text","txt":"_text","rtf":"_text","log":"_text","pdf":"_text","png":"_image","jpg":"_image","jpeg":"_image","gif":"_image","svg":"_image","webp":"_image","ico":"_image","icns":"_image","bmp":"_image"},"fileNames":{".gitignore":"_data",".gitattributes":"_data",".editorconfig":"_data",".env":"_data","LICENSE":"_text","license":"_text","README":"_text","readme":"_text"},"languageIds":{"python":"_python","javascript":"_javascript","javascriptreact":"_javascript","typescript":"_typescript","typescriptreact":"_typescript","swift":"_swift","java":"_java","kotlin":"_java","c":"_c","cpp":"_c","csharp":"_c","objective-c":"_c","go":"_go","rust":"_go","ruby":"_go","php":"_go","shellscript":"_shell","powershell":"_shell","html":"_web","css":"_style","scss":"_style","less":"_style","json":"_data","jsonc":"_data","yaml":"_data","xml":"_data","markdown":"_text","plaintext":"_text"},"hidesExplorerArrows":true}
+{
+	"iconDefinitions": {
+		"_folder": {
+			"iconPath": "./margin/folder.svg"
+		},
+		"_folder_open": {
+			"iconPath": "./margin/folder-open.svg"
+		},
+		"_file": {
+			"iconPath": "./margin/file.svg"
+		},
+		"_python": {
+			"iconPath": "./margin/python.svg"
+		},
+		"_javascript": {
+			"iconPath": "./margin/javascript.svg"
+		},
+		"_typescript": {
+			"iconPath": "./margin/typescript.svg"
+		},
+		"_swift": {
+			"iconPath": "./margin/swift.svg"
+		},
+		"_java": {
+			"iconPath": "./margin/java.svg"
+		},
+		"_c": {
+			"iconPath": "./margin/c.svg"
+		},
+		"_go": {
+			"iconPath": "./margin/go.svg"
+		},
+		"_shell": {
+			"iconPath": "./margin/shell.svg"
+		},
+		"_web": {
+			"iconPath": "./margin/web.svg"
+		},
+		"_style": {
+			"iconPath": "./margin/style.svg"
+		},
+		"_data": {
+			"iconPath": "./margin/data.svg"
+		},
+		"_text": {
+			"iconPath": "./margin/text.svg"
+		},
+		"_image": {
+			"iconPath": "./margin/image.svg"
+		}
+	},
+	"file": "_file",
+	"folder": "_folder",
+	"folderExpanded": "_folder_open",
+	"rootFolder": "_folder",
+	"rootFolderExpanded": "_folder_open",
+	"fileExtensions": {
+		"py": "_python",
+		"pyw": "_python",
+		"ipynb": "_python",
+		"js": "_javascript",
+		"mjs": "_javascript",
+		"cjs": "_javascript",
+		"jsx": "_javascript",
+		"ts": "_typescript",
+		"mts": "_typescript",
+		"cts": "_typescript",
+		"tsx": "_typescript",
+		"swift": "_swift",
+		"java": "_java",
+		"kt": "_java",
+		"c": "_c",
+		"h": "_c",
+		"cpp": "_c",
+		"cc": "_c",
+		"hpp": "_c",
+		"cs": "_c",
+		"m": "_c",
+		"go": "_go",
+		"rs": "_go",
+		"rb": "_go",
+		"php": "_go",
+		"sh": "_shell",
+		"zsh": "_shell",
+		"bash": "_shell",
+		"fish": "_shell",
+		"ps1": "_shell",
+		"html": "_web",
+		"htm": "_web",
+		"vue": "_web",
+		"svelte": "_web",
+		"css": "_style",
+		"scss": "_style",
+		"less": "_style",
+		"json": "_data",
+		"jsonc": "_data",
+		"yaml": "_data",
+		"yml": "_data",
+		"toml": "_data",
+		"xml": "_data",
+		"csv": "_data",
+		"ini": "_data",
+		"env": "_data",
+		"lock": "_data",
+		"md": "_text",
+		"markdown": "_text",
+		"txt": "_text",
+		"rtf": "_text",
+		"log": "_text",
+		"pdf": "_text",
+		"png": "_image",
+		"jpg": "_image",
+		"jpeg": "_image",
+		"gif": "_image",
+		"svg": "_image",
+		"webp": "_image",
+		"ico": "_image",
+		"icns": "_image",
+		"bmp": "_image"
+	},
+	"fileNames": {
+		".gitignore": "_data",
+		".gitattributes": "_data",
+		".editorconfig": "_data",
+		".env": "_data",
+		"LICENSE": "_text",
+		"license": "_text",
+		"README": "_text",
+		"readme": "_text"
+	},
+	"languageIds": {
+		"python": "_python",
+		"javascript": "_javascript",
+		"javascriptreact": "_javascript",
+		"typescript": "_typescript",
+		"typescriptreact": "_typescript",
+		"swift": "_swift",
+		"java": "_java",
+		"kotlin": "_java",
+		"c": "_c",
+		"cpp": "_c",
+		"csharp": "_c",
+		"objective-c": "_c",
+		"go": "_go",
+		"rust": "_go",
+		"ruby": "_go",
+		"php": "_go",
+		"shellscript": "_shell",
+		"powershell": "_shell",
+		"html": "_web",
+		"css": "_style",
+		"scss": "_style",
+		"less": "_style",
+		"json": "_data",
+		"jsonc": "_data",
+		"yaml": "_data",
+		"xml": "_data",
+		"markdown": "_text",
+		"plaintext": "_text"
+	},
+	"hidesExplorerArrows": true
+}

@@ -141,8 +141,9 @@ export class MarginWelcome extends Disposable {
 		append(step, $('p')).textContent = localize('margin.welcome.connectBody', "Link the AI that writes my feedback. Local hints work without it.");
 		const list = append(step, $('div.margin-welcome-providers'));
 		const chatgpt = this.provider(list, 'ChatGPT', 'G', localize('margin.welcome.chatgpt', "Use your ChatGPT plan"));
-		const claude = this.provider(list, 'Claude', 'C', localize('margin.welcome.claude', "Coming soon"));
-		claude.disabled = true;
+		const claude = this.provider(list, 'Claude', 'C', localize('margin.welcome.claude', "Terminal or API key"));
+		claude.querySelector<HTMLElement>('.margin-welcome-provider-state')!.textContent = localize('margin.welcome.options', "Options");
+		this.controls.add(addDisposableListener(claude, EventType.CLICK, () => this.close(() => void this.run('margin.agents'))));
 		const state = chatgpt.querySelector<HTMLElement>('.margin-welcome-provider-state')!;
 		const status = append(step, $('p.margin-welcome-status'));
 		status.setAttribute('role', 'status');
@@ -170,7 +171,7 @@ export class MarginWelcome extends Disposable {
 	private ready(step: HTMLElement): void {
 		append(step, $('h2')).textContent = localize('margin.welcome.ready', "You're all set.");
 		append(step, $('p')).textContent = localize('margin.welcome.readyBody', "Start typing and I'll follow along. Press ⌥⌘J any time to ask how to do something.");
-		if (!this.connection.subscription) { append(step, $('p.margin-welcome-fine')).textContent = localize('margin.welcome.later', "You can link ChatGPT later in Tutor Settings."); }
+		if (!this.connection.subscription) { append(step, $('p.margin-welcome-fine')).textContent = localize('margin.welcome.later', "You can connect an agent later in Agents & usage."); }
 		const row = append(step, $('div.margin-welcome-actions'));
 		this.button(row, localize('margin.welcome.back', "Back"), 'quiet', () => this.show(1, -1));
 		this.button(row, localize('margin.welcome.start', "Start Coding"), 'quiet', () => this.close());

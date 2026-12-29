@@ -12,7 +12,9 @@
 	"activationEvents": [
 		"onStartupFinished",
 		"onCommand:margin.planProject",
-		"onCommand:margin.connectionStatus"
+		"onCommand:margin.connectionStatus",
+		"onCommand:margin.agentStatus",
+		"onCommand:margin.refreshAgents"
 	],
 	"capabilities": {
 		"untrustedWorkspaces": {

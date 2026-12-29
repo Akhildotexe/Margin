@@ -17,9 +17,9 @@
 <main id="scroll-area">
 <section id="settings" hidden aria-label="Tutor settings">
 <div class="section-heading"><h2>Connection</h2><button data-command="settings" class="quiet">Done</button></div>
-<p id="connection-message"></p><p class="muted small">Connect ChatGPT for guided lessons and code reviews.</p>
+<p id="connection-message"></p><button data-command="agents" class="quiet">Agents &amp; usage ↗</button>
 <div class="button-row"><button id="login" data-command="login">Sign in with ChatGPT</button><button data-command="reconnect" class="secondary">Reconnect tutor</button></div>
-<label for="model">Model</label><select id="model"></select><label for="effort">Thinking effort</label><select id="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option></select>
+<label for="model">Model</label><select id="model"></select><label id="effort-label" for="effort">Thinking effort</label><select id="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option></select>
 <h2 class="feedback-settings">Live feedback</h2>
 <label class="typing-setting"><input id="typing-hints" type="checkbox"> Show local hints while typing</label>
 <p class="muted small">Local hints and example matching work without signing in.</p>
@@ -89,6 +89,7 @@
 </div>
 </main>
 <footer id="composer">
+  <div class="agent-tools"><button id="agent-select" type="button" data-command="agents" class="quiet" title="Switch agent and view usage limits" aria-haspopup="dialog"><span class="agent-light"></span><span id="agent-name">ChatGPT</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><span id="agent-mode"></span></div>
   <form id="ask-form">
     <div id="references"></div>
     <label class="sr-only" id="prompt-label" for="ask-input">Describe what you want to do</label>

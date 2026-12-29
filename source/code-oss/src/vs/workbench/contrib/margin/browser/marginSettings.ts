@@ -124,6 +124,10 @@ export class MarginSettings extends Disposable {
 		const arrange = this.button(nav, arrangeTitle, () => this.open('margin.editLayout'));
 		append(arrange, icon('layout'));
 		append(arrange, $('span')).textContent = arrangeTitle;
+		const agentTitle = localize('prefs.agents', "Agents & usage");
+		const agents = this.button(nav, agentTitle, () => this.open('margin.agents'));
+		append(agents, icon('dashboard'));
+		append(agents, $('span')).textContent = agentTitle;
 		const serversTitle = localize('prefs.servers', "MCP servers");
 		const servers = this.button(nav, serversTitle, () => this.open('margin.openMcp'));
 		append(servers, icon('mcp'));

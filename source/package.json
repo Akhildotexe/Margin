@@ -1,0 +1,105 @@
+{
+  "name": "margin-ide",
+  "version": "3.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "./scripts/run-workbench.sh",
+    "build": "./scripts/build-workbench.sh",
+    "start": "./scripts/run-workbench.sh",
+    "test": "node --test margin/tests/*.test.mjs",
+    "app": "npm run build && npm start",
+    "package:mac": "./scripts/package-workbench.sh",
+    "test:signin": "node margin/tests/login-bridge.mjs",
+    "test:reconnect": "npm run test:typing -- --unresponsive",
+    "test:live": "node margin/tests/live-pi.mjs",
+    "test:workbench": "./scripts/test-workbench.sh",
+    "test:typing": "node margin/tests/typing-workbench.mjs",
+    "test:studio": "for mode in market auth recovery folders connections empty restricted guards managed activity slide responsive marks sides navigation; do node margin/tests/studio-workbench.mjs $mode || exit 1; done",
+    "test:home": "for mode in clean home lesson layout trust trusted notices; do node margin/tests/studio-workbench.mjs $mode || exit 1; done",
+    "test:native-folder": "node margin/tests/native-folder-workbench.mjs",
+    "test:folders": "for mode in open-folder open-folder-empty open-folder-window open-folder-recovery open-folder-stall; do node margin/tests/studio-workbench.mjs $mode || exit 1; done",
+    "test:history": "node margin/tests/studio-workbench.mjs history",
+    "test:registry": "node margin/tests/studio-workbench.mjs registry",
+    "test:settings": "npm run test:typing -- --settings",
+    "test:agents": "npm run test:typing -- --agents",
+    "test:providers": "node margin/tests/provider-bridge.mjs",
+    "test:usage": "node margin/tests/codex-usage.mjs",
+    "test:guided": "npm run test:typing -- --fixture",
+    "test:companion": "npm run test:typing -- --layout",
+    "build:tutor": "./scripts/assemble-workbench.sh",
+    "legacy:native:build": "./scripts/build-native.sh",
+    "legacy:native:start": "open release/native/Margin.app",
+    "legacy:web:dev": "node server.mjs",
+    "legacy:web:build": "vite build",
+    "legacy:web:test": "node --test tests/*.test.mjs",
+    "install:mac": "./scripts/install-workbench.sh"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.18.0",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-python": "^6.2.0",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/lint": "^6.8.0",
+    "@codemirror/search": "^6.5.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@fontsource/dm-sans": "^5.3.0",
+    "@lezer/highlight": "^1.2.0",
+    "codemirror": "^6.0.1",
+    "dotenv": "^17.0.0",
+    "express": "^5.1.0",
+    "lucide-react": "^0.468.0",
+    "pyodide": "0.27.7",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.0",
+    "@vitejs/plugin-react": "^4.4.0",
+    "electron": "^44.3.0",
+    "electron-builder": "^26.15.3",
+    "vite": "^6.1.0"
+  },
+  "main": "electron/main.cjs",
+  "description": "A full Code-OSS macOS application with an interactive coding tutor powered by Pi and Codex.",
+  "author": "Margin",
+  "build": {
+    "appId": "com.margin.learningide",
+    "productName": "Margin",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "server.mjs",
+      "package.json",
+      "!node_modules/pyodide/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [
+        "dir",
+        "dmg"
+      ],
+      "identity": null,
+      "icon": "build/icon.icns"
+    },
+    "dmg": {
+      "title": "Margin",
+      "contents": [
+        {
+          "x": 140,
+          "y": 160
+        },
+        {
+          "x": 400,
+          "y": 160,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
+  }
+}

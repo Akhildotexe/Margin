@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export const toolbarItems = ['navigation', 'search', 'activity', 'branch', 'terminal', 'tutor', 'notifications'] as const;
+export const toolbarItems = ['navigation', 'search', 'activity', 'branch', 'terminal', 'tutor', 'agents', 'notifications'] as const;
 export type ToolbarItem = typeof toolbarItems[number];
 export type ToolbarEdge = 'top' | 'bottom';
 export interface ToolbarState { top: ToolbarItem[]; bottom: ToolbarItem[] }

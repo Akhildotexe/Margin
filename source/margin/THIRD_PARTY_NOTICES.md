@@ -1,10 +1,14 @@
-# Margin 3.2 — third-party components
+# Margin 3.4 — third-party components
 
 Margin is a derivative of Microsoft Code-OSS 1.137.0, commit
 645f29cc3176500b4b5762ba887cf2a7f0ffdf2c, under the MIT license.
 The full upstream LICENSE.txt and ThirdPartyNotices.txt remain in this app.
 VS Code and Microsoft trademarks are owned by Microsoft. Margin is an
 independent application, not the Microsoft Visual Studio Code distribution.
+
+OpenAI Codex CLI 0.149.1 is bundled under the Apache License 2.0 to read
+account limits via its local app server. The license is included under
+codex in the upstream ThirdPartyNotices.txt.
 
 Pi coding agent 0.85.1 (@earendil-works/pi-coding-agent) and its dependencies
 are included in the Margin Tutor extension. Each package retains its license

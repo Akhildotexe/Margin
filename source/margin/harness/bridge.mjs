@@ -1,3 +1,5 @@
+import { expiredLogin, readCodexUsage } from './usage.mjs';
+import { askClaude, claudeProfile } from './claude.mjs';
 import { createInterface } from 'node:readline';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -23,6 +25,23 @@ const completionPrompt = `You are Margin's inline autocomplete for a learner wri
 function status(id) {
   const models = runtime.getModels(provider).map(m => ({ id: m.id, name: m.name }));
   emit({ id, type: 'status', subscription: runtime.isUsingSubscription(provider), configured: runtime.hasConfiguredAuth(provider), models, harness: 'Pi 0.85.1' });
+}
+function promptFor(request) {
+  return request.format === 'guidance' ? guidancePrompt : request.format === 'complete' ? completionPrompt : systemPrompt;
+}
+function contextFor(request) {
+  return request.format === 'complete' ? {
+    kind: 'complete', assignment: String(request.assignment || '').slice(0, 4000), language: request.language, activeFile: request.filename,
+    step: request.step, before: String(request.before || '').slice(-6000), after: String(request.after || '').slice(0, 2000),
+  } : {
+    kind: request.kind || 'chat', automatic: request.automatic === true, assignment: String(request.assignment || '').slice(0, 20000),
+    activeFile: request.filename, language: request.language, codeWithLineNumbers: String(request.code || '').split('\n').map((s, i) => `${i + 1}: ${s}`).join('\n').slice(0, 90000),
+    selection: request.selection, projectFiles: (request.files || []).slice(0, 120), output: String(request.output || '').slice(-12000),
+    recentConversation: (request.history || []).slice(-10), question: String(request.question || '').slice(0, 8000),
+    documentVersion: request.documentVersion, editedLine: request.editedLine, diagnostics: (request.diagnostics || []).slice(0, 30),
+    previousStep: request.previousStep, previousCode: String(request.previousCode || '').slice(0, 60000),
+    run: request.run, references: (request.references || []).slice(0, 6).map(item => ({ name: String(item.name).slice(0, 200), text: String(item.text).slice(0, 16000) })),
+  };
 }
 async function handle(request) {
   const { id, type } = request;
@@ -68,6 +87,29 @@ async function handle(request) {
       }
       return;
     }
+    if (type === 'codex_usage' || type === 'claude_models' || (type === 'prompt' && request.agent === 'claude')) {
+      const controller = new AbortController();
+      sessions.set(id, { controller });
+      const timer = setTimeout(() => controller.abort(), type === 'prompt' ? 120000 : 18000);
+      try {
+        if (type === 'codex_usage') {
+          const limits = await readCodexUsage(runtime, controller.signal);
+          emit({ id, type: 'profile', profile: { limits } });
+        } else if (type === 'claude_models') {
+          const profile = await claudeProfile(request.apiKey, controller.signal);
+          emit({ id, type: 'profile', profile });
+        } else {
+          const text = await askClaude(request, promptFor(request), contextFor(request), controller.signal,
+            text => emit({ id, type: 'delta', text }), limits => emit({ id, type: 'limits', limits }));
+          emit({ id, type: 'done', text });
+        }
+      } catch (error) {
+        const message = type === 'codex_usage' ? error?.issue === 'expired' ? 'Sign in again to view ChatGPT usage.' : 'ChatGPT usage is unavailable. Try refreshing or check your plan online.'
+          : error?.issue ? error.message : 'Couldn’t reach Claude. Check your connection and try again.';
+        emit({ id, type: 'error', issue: error?.issue || 'network', message });
+      } finally { clearTimeout(timer); sessions.delete(id); }
+      return;
+    }
     if (type !== 'prompt') throw new Error('Unknown harness command.');
     if (!runtime.isUsingSubscription(provider)) throw new Error('Sign in with ChatGPT in Settings to connect your Codex subscription.');
     const model = runtime.getModel(provider, request.model || 'gpt-5.6-sol');
@@ -77,7 +119,7 @@ async function handle(request) {
     const timer = setTimeout(() => { controller.abort(); entry.session?.abort(); }, 120000);
     try {
       const settings = SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } });
-      const loader = new DefaultResourceLoader({ cwd: appData, agentDir: appData, settingsManager: settings, noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true, systemPromptOverride: () => request.format === 'guidance' ? guidancePrompt : request.format === 'complete' ? completionPrompt : systemPrompt });
+      const loader = new DefaultResourceLoader({ cwd: appData, agentDir: appData, settingsManager: settings, noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true, systemPromptOverride: () => promptFor(request) });
       await loader.reload();
       if (controller.signal.aborted) throw new Error('Request cancelled.');
       const { session } = await createAgentSession({ cwd: appData, agentDir: appData, modelRuntime: runtime, model, tools: [], noTools: 'all', resourceLoader: loader, settingsManager: settings, sessionManager: SessionManager.inMemory(appData), thinkingLevel: request.effort || 'medium' });
@@ -90,27 +132,18 @@ async function handle(request) {
         }
         if (event.type === 'message_end' && event.message?.role === 'assistant' && event.message.errorMessage) reportedError = event.message.errorMessage;
       });
-      const context = request.format === 'complete' ? {
-        kind: 'complete', assignment: String(request.assignment || '').slice(0, 4000), language: request.language, activeFile: request.filename,
-        step: request.step, before: String(request.before || '').slice(-6000), after: String(request.after || '').slice(0, 2000),
-      } : {
-        kind: request.kind || 'chat', automatic: request.automatic === true, assignment: String(request.assignment || '').slice(0, 20000),
-        activeFile: request.filename, language: request.language, codeWithLineNumbers: String(request.code || '').split('\n').map((s, i) => `${i + 1}: ${s}`).join('\n').slice(0, 90000),
-        selection: request.selection, projectFiles: (request.files || []).slice(0, 120), output: String(request.output || '').slice(-12000),
-        recentConversation: (request.history || []).slice(-10), question: String(request.question || '').slice(0, 8000),
-        documentVersion: request.documentVersion, editedLine: request.editedLine, diagnostics: (request.diagnostics || []).slice(0, 30),
-        previousStep: request.previousStep, previousCode: String(request.previousCode || '').slice(0, 60000),
-        run: request.run, references: (request.references || []).slice(0, 6).map(item => ({ name: String(item.name).slice(0, 200), text: String(item.text).slice(0, 16000) })),
-      };
-      await session.prompt(JSON.stringify(context), { expandPromptTemplates: false });
+      await session.prompt(JSON.stringify(contextFor(request)), { expandPromptTemplates: false });
       if (controller.signal.aborted) throw new Error('Request stopped.');
       if (reportedError) throw new Error(reportedError);
       if (!full.trim()) throw new Error('Pi returned no response. Check your subscription connection or try another model.');
       emit({ id, type: 'done', text: full, model: model.id });
     } finally { clearTimeout(timer); entry.session?.dispose(); sessions.delete(id); }
-  } catch (error) { emit({ id, type: 'error', message: error.message || String(error) }); }
+  } catch (error) {
+    if (expiredLogin(error)) emit({ id, type: 'error', issue: 'expired', message: 'Sign in again with ChatGPT.' });
+    else emit({ id, type: 'error', message: error.message || String(error) });
+  }
 }
 createInterface({ input: process.stdin, terminal: false }).on('line', line => {
   try { const request = JSON.parse(line); void handle(request); } catch { emit({ type: 'error', message: 'Invalid harness request.' }); }
-}).on('close', () => { for (const entry of sessions.values()) entry.session?.abort(); loginController?.controller.abort(); process.exit(0); });
+}).on('close', () => { for (const entry of sessions.values()) { entry.controller.abort(); entry.session?.abort(); } loginController?.controller.abort(); if (sessions.size) setTimeout(() => process.exit(0), 1300); else process.exit(0); });
 status('startup');

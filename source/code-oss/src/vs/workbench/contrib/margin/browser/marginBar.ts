@@ -62,6 +62,7 @@ export class MarginBar extends Disposable {
 		workspace: IWorkspaceContextService,
 		private readonly hover: IHoverService,
 		inbox: HTMLButtonElement,
+		agents: HTMLButtonElement,
 		storage: IStorageService,
 	) {
 		super();
@@ -99,6 +100,7 @@ export class MarginBar extends Disposable {
 		append(this.branch, this.branchName);
 		this.terminal = this.button(right, 'margin-bar-toggle', 'terminal', localize('margin.bar.terminal', "Show or hide the terminal"), () => this.run('workbench.action.togglePanel'));
 		this.tutor = this.button(right, 'margin-bar-toggle', 'tutor', localize('margin.bar.tutor', "Show or hide the tutor"), () => this.run('workbench.action.toggleAuxiliaryBar'), localize('margin.bar.tutorLabel', "Tutor"));
+		append(right, agents);
 		append(right, inbox);
 		const settings = this.button(right, 'margin-bar-settings', 'settings', localize('margin.bar.settings', "Settings"), () => this.run('workbench.action.openSettings'));
 
@@ -120,7 +122,7 @@ export class MarginBar extends Disposable {
 		this.watch();
 		this.toolbar = this._register(new MarginToolbarLayout(layout, storage, this.root, settings, {
 			navigation: nav, search, activity: this.vitals.root, branch: this.branch,
-			terminal: this.terminal, tutor: this.tutor, notifications: inbox
+			terminal: this.terminal, tutor: this.tutor, agents, notifications: inbox
 		}, () => this.refresh()));
 		this.refresh();
 	}

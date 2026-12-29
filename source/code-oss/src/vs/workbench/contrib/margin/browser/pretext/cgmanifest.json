@@ -1,0 +1,13 @@
+{
+  "registrations": [
+    {
+      "component": {
+        "type": "npm",
+        "npm": {
+          "name": "@chenglou/pretext",
+          "version": "0.0.9"
+        }
+      }
+    }
+  ]
+}

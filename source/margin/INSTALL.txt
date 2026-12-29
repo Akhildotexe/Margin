@@ -1,0 +1,78 @@
+Margin 3.4.0 for Apple Silicon, macOS 14 or later
+
+Drag Margin to Applications, then open it. This is a full Code-OSS fork,
+with the Margin tutoring features built in.
+
+In a new window, describe what you want to make or choose Open folder.
+If you already have a project open, choose File → New Project.
+Pick Tutor for a first exercise or Build for a working example. Try “I
+want to learn Python” or “Make a tic-tac-toe game.” Click Continue, check
+the name and language, then click Create project. Use Change to choose a
+different location. The default is Margin Projects in your home folder.
+
+When a folder has no open tabs, the editor shows the folder name and a
+few files you can open. Choose New file or Find a file to get started.
+If the window can’t finish loading, choose Reload window or New window.
+
+The first step appears beside the code. If it says Review folder, take
+a moment to read the file first. Only trust a folder if you know where
+the code came from. Then click Run or press Command-R.
+The examples are local and start without sign-in. Live help can review
+your edits when connected.
+
+Click MCP beside Extensions to see this project’s servers. In a multi-folder
+workspace, choose a folder first. Select a server to see what it does,
+reconnect, or uninstall it. Use + Add server for a custom URL or command,
+or choose a listing under Featured or GitHub registry. Review the connection
+before starting it. Local commands run with your account’s permissions.
+
+Use Settings → Edit layout to drag search, activity and other controls
+between the top and bottom bars. You can also use the arrow keys. Click Done
+to save. The bell helps with code errors, failed runs and account issues.
+
+Click the meters for CPU, memory and GPU details. Open Process Explorer
+shows usage by activity. Choose All processes for the full list.
+Hold a sidebar button such as Git, slide to Run and release to switch.
+Escape cancels the gesture.
+Open Settings with Command-comma. In Tutor, turn Code marks off to keep
+the hint text without the underlines and rings.
+
+Open a code file and start typing. Local hints work without a goal or sign-in.
+Try typing “if total >= 40” in Python. The pointer follows your line and
+opens a hint beside it. Choose Why? to see the explanation, then press
+Escape to keep coding. Type the colon to see the confirmation.
+Set a goal for a review when you pause. As you type a guided example,
+the matching text lights up. Choose Why? or Another Hint beside the code. You can
+fold the rounded hint bubble into a small pill, or use its line button to
+return to the relevant code. It floats without shifting your source lines.
+Motion respects macOS Reduce Motion.
+
+In Tutor, use Guide for steps beside your code or Chat for an answer in
+the sidebar. Switch modes without losing your draft. Use the paperclip
+to attach a reference. Choose Set a goal to save an assignment, then
+Guide me to start. During a lesson, open Tools for the same actions.
+Under More tools, choose Take a tour or Open Lab 8-2 for a sample.
+
+Select Usage in the toolbar or the agent name above your question.
+Remaining and Used show the same limits from different perspectives.
+Each project remembers its Tutor agent. Each agent has its own chat,
+references and lessons. Switching does not send a message.
+
+Pi uses your existing Pi ChatGPT login and Codex subscription. If needed,
+select Connect ChatGPT on the start screen or Sign in with ChatGPT in
+Tutor. The sign-in window lets you reopen the browser and retry. Adjust
+cursor following, local hints and the review delay in Tutor Settings. Click Live help to pause automatic help.
+
+Claude Code opens your installed command-line app in Terminal. Choose Open
+in a trusted project and sign in there. Its temporary status line shares
+plan percentages and reset times when available after a reply. Use /usage
+in the terminal for more detail. Close that terminal to stop sharing.
+
+For Claude in Tutor, choose Connect beside Claude API. Use an Anthropic
+API key, then choose Use Claude. API requests are billed separately from
+your Claude subscription. Automatic reviews start off. The usage panel
+shows the request and token limits returned by the last Claude API reply.
+Use the plug button to disconnect the saved key.
+
+Local builds use ad hoc signing by default. They are not Apple-notarized.
+macOS may block the app. Only install software you trust.

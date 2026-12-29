@@ -8,9 +8,10 @@ import { randomUUID } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import type { Agent } from './agents';
 import { planProject, ProjectPlan, StartStyle, writeProject } from './starter';
 
-type Handoff = Pick<ProjectPlan, 'file' | 'goal' | 'next' | 'style'> & { path: string; created: number };
+type Handoff = Pick<ProjectPlan, 'file' | 'goal' | 'next' | 'style'> & { path: string; created: number; agent?: Agent };
 
 const waiting = 'margin.start.pending:';
 const lifetime = 24 * 60 * 60 * 1000;
@@ -44,7 +45,7 @@ export class ProjectSetup {
 		return this.parent = selected[0].fsPath;
 	}
 
-	async create(id: unknown, name: unknown) {
+	async create(id: unknown, name: unknown, agent: Agent) {
 		const draft = this.draft;
 		if (this.creating || !draft || draft.id !== id || typeof name !== 'string') {
 			return { error: vscode.l10n.t('Go back and confirm your project idea again.') };
@@ -53,7 +54,7 @@ export class ProjectSetup {
 		try {
 			const { file, goal, next, style } = draft.plan;
 			draft.path ??= await writeProject(this.parent, name, draft.plan);
-			const pending: Handoff = { path: await realpath(draft.path), created: Date.now(), file, goal, next, style };
+			const pending: Handoff = { path: await realpath(draft.path), created: Date.now(), file, goal, next, style, agent };
 			await this.context.globalState.update(waiting + pending.path, pending);
 			await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(draft.path), { forceReuseWindow: true });
 			return { created: true };
@@ -65,7 +66,7 @@ export class ProjectSetup {
 	}
 
 	/** Consume only in the newly opened local folder, including after a trust reload. */
-	async resume(start: (editor: vscode.TextEditor, goal: string, next: string, style: StartStyle) => void): Promise<void> {
+	async resume(start: (editor: vscode.TextEditor, goal: string, next: string, style: StartStyle, agent: Agent) => void): Promise<void> {
 		const state = this.context.globalState;
 		const keys = state.keys().filter(key => key.startsWith(waiting));
 		if (!keys.length) { return; }
@@ -80,9 +81,10 @@ export class ProjectSetup {
 		const pending = state.get<Handoff>(waiting + path);
 		if (!pending || pending.path !== path || /[\\/]/.test(pending.file)) { return; }
 		const editor = await vscode.window.showTextDocument(vscode.Uri.joinPath(folder, pending.file), { preview: false });
-		await this.context.workspaceState.update('goal', pending.goal);
+		const agent = pending.agent === 'claude' ? 'claude' : 'chatgpt';
+		await this.context.workspaceState.update(agent === 'claude' ? 'goal.claude' : 'goal', pending.goal);
 		await this.context.workspaceState.update('starter', { next: pending.next, style: pending.style, uri: editor.document.uri.toString() });
 		await state.update(waiting + path, undefined);
-		start(editor, pending.goal, pending.next, pending.style);
+		start(editor, pending.goal, pending.next, pending.style, agent);
 	}
 }

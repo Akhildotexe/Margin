@@ -28,6 +28,7 @@ import { IPaneCompositePartService } from '../../../services/panecomposite/brows
 import { ISCMService } from '../../scm/common/scm.js';
 import { MarginSignIn } from './marginSignIn.js';
 import { MarginInbox, RunStatus } from './marginInbox.js';
+import { AgentStatus, MarginAgents } from './marginAgents.js';
 import { MarginBar } from './marginBar.js';
 import { MarginGlance } from './marginGlance.js';
 import { MarginVitalsReading } from './marginVitals.js';
@@ -140,7 +141,8 @@ class MarginWorkbenchContribution extends Disposable {
 		super();
 		const inbox = this._register(new MarginInbox(layoutService.mainContainer, commandService, markerService));
 		const signIn = this._register(new MutableDisposable<MarginSignIn>());
-		const bar = this._register(new MarginBar(layoutService, paneCompositeService, commandService, scmService, workspaceService, hoverService, inbox.root, storageService));
+		const agents = this._register(new MarginAgents(layoutService.mainContainer, commandService, storageService));
+		const bar = this._register(new MarginBar(layoutService, paneCompositeService, commandService, scmService, workspaceService, hoverService, inbox.root, agents.root, storageService));
 		this._register(CommandsRegistry.registerCommand('margin.editLayout', () => bar.editLayout()));
 		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.editLayout', title: localize2('margin.layout', "Margin: Edit Layout") } }));
 		const syncMeters = () => { bar.vitals.setVisible(configuration.getValue<boolean>(metersKey)); };
@@ -164,6 +166,27 @@ class MarginWorkbenchContribution extends Disposable {
 		this._register(CommandsRegistry.registerCommand('margin.internal.vitals', (_accessor, reading: MarginVitalsReading) => bar.vitals.set(reading)));
 		this._register(CommandsRegistry.registerCommand('margin.internal.getVitals', () => bar.vitals.latest));
 		this._register(CommandsRegistry.registerCommand('margin.internal.runStatus', (_accessor, status: RunStatus) => inbox.runStatus(status)));
+		this._register(CommandsRegistry.registerCommand('margin.agents', () => { settings.clear(); agents.toggle(); }));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.agents', title: localize2('margin.agents', "Margin: Agents & Usage Limits") } }));
+		const updateAgents = (state: AgentStatus) => {
+			if (!state?.claude || !state.chatgpt?.connection) { return; }
+			agents.update(state);
+			if (agents.activeClaude) {
+				inbox.connection({ ready: state.ready, subscription: state.claude.linked && !state.claude.invalid,
+					issue: !state.ready ? state.chatgpt.connection.issue : state.claude.invalid ? 'expired' : undefined }, true);
+				inbox.tutorIssue(state.claude.problem, true);
+			} else {
+				inbox.connection(state.chatgpt.connection);
+				inbox.tutorIssue(state.chatgpt.connection.tutorIssue);
+			}
+		};
+		let agentEvents = false;
+		this._register(CommandsRegistry.registerCommand('margin.internal.agents', (_accessor, state: AgentStatus) => {
+			agentEvents = true; updateAgents(state);
+		}));
+		void commandService.executeCommand<AgentStatus>('margin.agentStatus').then(value => {
+			if (!agentEvents && value) { updateAgents(value); }
+		}, () => { /* The tutor can reconnect after startup. */ });
 		this._register(CommandsRegistry.registerCommand('margin.notifications', () => inbox.toggle()));
 		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.notifications', title: localize2('margin.inbox', "Margin: Notifications") } }));
 		this._register(new MarginGlance(layoutService, editorService, markerService, languageService, commandService, hoverService));
@@ -172,7 +195,7 @@ class MarginWorkbenchContribution extends Disposable {
 		const newProject = () => {
 			if (start.value) { return; }
 			start.value = new MarginStart(layoutService.mainContainer, commandService, () => start.clear());
-			start.value.setConnection(this.connection);
+			start.value.setConnection(this.connection, agents.activeClaude);
 		};
 		this._register(CommandsRegistry.registerCommand('margin.newProject', newProject));
 		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.newProject', title: localize2('margin.start', "Margin: New Project") } }));
@@ -180,9 +203,8 @@ class MarginWorkbenchContribution extends Disposable {
 		this._register(editorService.onDidActiveEditorChange(() => { if (editorService.activeEditor) { start.clear(); } }));
 		const onConnection = (connection: MarginConnection) => {
 			this.connection = connection && typeof connection === 'object' ? connection : {};
-			inbox.connection(this.connection);
-			start.value?.setConnection(this.connection);
-			inbox.tutorIssue(this.connection.tutorIssue);
+			if (!agents.activeClaude) { inbox.connection(this.connection); inbox.tutorIssue(this.connection.tutorIssue); }
+			start.value?.setConnection(this.connection, agents.activeClaude);
 			this.welcome.value?.setConnection(this.connection);
 			signIn.value?.setConnection(this.connection);
 		};

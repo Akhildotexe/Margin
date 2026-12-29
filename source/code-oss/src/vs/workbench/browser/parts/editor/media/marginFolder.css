@@ -1,0 +1,54 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-workbench .editor-group-container .editor-group-watermark-wrapper.has-margin-folder > .editor-group-watermark {
+	display: none !important;
+}
+.monaco-workbench .margin-folder:not([hidden]) {
+	position: absolute; inset: 36px 6px 10px; display: flex; box-sizing: border-box;
+	container-type: inline-size; overflow: auto; padding: 12px 20px 32px; text-align: center; align-items: safe center;
+	justify-content: center; color: var(--vscode-editor-foreground);
+	--folder-tint: color-mix(in srgb, var(--vscode-foreground) 6%, transparent);
+	--folder-line: color-mix(in srgb, var(--vscode-foreground) 11%, transparent);
+}
+.margin-folder .mf-inner { width: min(390px, 100%); }
+.margin-folder .mf-mark.codicon {
+	display: inline-flex; align-items: center; justify-content: center; font-size: 31px; width: 62px; height: 58px; margin: 0 0 16px;
+	color: var(--vscode-textLink-foreground); background: color-mix(in srgb, currentColor 12%, transparent); border-radius: 21px;
+}
+.margin-folder h2 {
+	margin: 0; line-height: 1.25; font-size: 26px; font-weight: 620; letter-spacing: -.7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.margin-folder .mf-message { font-size: 14px; line-height: 1.5; color: var(--vscode-descriptionForeground); margin: 7px auto 20px; }
+.margin-folder .mf-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.margin-folder button:not([hidden]) {
+	display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; min-width: 0; max-width: 100%;
+	border-radius: 20px; font: inherit; font-size: 14px; font-weight: 510; color: inherit; border: 0; background: var(--folder-tint);
+	padding: 7px 16px; cursor: pointer; box-sizing: border-box;
+}
+.margin-folder button .codicon { flex: none; }
+.margin-folder .mf-label { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.margin-folder button.mf-primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.margin-folder button:hover { background-color: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); }
+.margin-folder button.mf-primary:hover { background: var(--vscode-button-hoverBackground); }
+.margin-folder button:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.margin-folder button.mf-switch { color: var(--vscode-descriptionForeground); font-size: 13px; margin-top: 15px; background: transparent; }
+.margin-folder button.mf-switch:hover { color: var(--vscode-textLink-foreground); }
+.margin-folder .mf-list:not(:empty) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: 22px; padding: 6px; border: 1px solid var(--folder-line); border-radius: 21px; }
+.margin-folder .mf-list button { justify-content: flex-start; border-radius: 14px; padding-inline: 12px; gap: 11px; }
+.margin-folder .mf-list button:not(:hover,:focus-visible) { background: transparent; }
+.margin-folder .mf-list .codicon { color: var(--vscode-textLink-foreground); }
+.margin-folder .mf-list .codicon-chevron-right { margin-left: auto; color: var(--vscode-descriptionForeground); font-size: 13px; }
+@container (max-width: 275px) {
+	.margin-folder .mf-actions { flex-direction: column; align-items: stretch; }
+	.margin-folder .mf-mark.codicon { font-size: 23px; width: 45px; height: 45px; margin: 0 0 10px; border-radius: 15px; }
+	.margin-folder h2 { font-size: 21px; }
+	.margin-folder .mf-message { font-size: 13px; margin-bottom: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-folder .mf-inner { animation: margin-rise .24s var(--margin-spring) backwards; }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-folder button { transition: background-color .14s ease, transform .14s ease; }
+	.monaco-workbench:not(.monaco-reduce-motion) .margin-folder button:active { transform: scale(.97); }
+}

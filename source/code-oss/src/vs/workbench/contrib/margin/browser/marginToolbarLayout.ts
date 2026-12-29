@@ -21,6 +21,7 @@ const labels: Record<ToolbarItem, [string, string]> = {
 	branch: ['git-branch', localize('dock.branch', "Branch")],
 	terminal: ['terminal', localize('dock.terminal', "Terminal")],
 	tutor: ['sparkle', localize('dock.tutor', "Tutor")],
+	agents: ['dashboard', localize('dock.agents', "Agents & usage")],
 	notifications: ['bell', localize('dock.notifications', "Notifications")]
 };
 

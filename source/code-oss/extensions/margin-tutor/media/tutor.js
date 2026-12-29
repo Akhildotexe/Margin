@@ -1,8 +1,9 @@
 /* All model content is rendered as text nodes. No HTML or command links are accepted. */
 const vscode = acquireVsCodeApi();
 const $ = id => document.getElementById(id);
-const send = (command, value) => vscode.postMessage({ command, value });
+const send = (command, value) => vscode.postMessage({ command, value, agent: state.agent });
 let state = {};
+const drafts = new Map();
 let editingGoal = false;
 let toolsOpen = false;
 let chatMode = false;
@@ -131,7 +132,21 @@ function editGoal(open) {
   $(open ? 'goal-input' : 'edit-goal').focus();
 }
 function render(next) {
-  const openingSettings = next.settings && !state.settings;
+  if (state.agent && next.agent !== state.agent) {
+    drafts.set(state.agent, $('ask-input').value);
+    $('ask-input').value = drafts.get(next.agent) || '';
+    $('goal-input').value = next.goal || '';
+    editingGoal = false;
+    conversationSignature = '';
+  }
+  const claude = next.agent === 'claude';
+  const openingSettings = next.settings && (!state.settings || next.agent !== state.agent);
+  text('agent-name', next.agentName || 'ChatGPT');
+  $('agent-select').classList.toggle('claude', claude);
+  $('agent-select').classList.toggle('linked', !!next.connection.subscription);
+  text('agent-mode', claude && next.connection.subscription ? next.automatic ? 'Live · API' : 'On request · API' : '');
+  text('login', claude ? 'Connect Claude' : 'Sign in with ChatGPT');
+  visible('effort', !claude); visible('effort-label', !claude);
   if (next.starter && !state.starter) chatMode = next.starter.style === 'build';
   visible('first-step', !!next.starter && !next.lesson && !next.observation && !next.busy && !next.history?.length);
   if (next.starter) {
@@ -205,7 +220,7 @@ function render(next) {
   if (signature !== conversationSignature) {
     const scroll = $('scroll-area'); const nearBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 100;
     $('conversation').replaceChildren(...next.history.filter(message => message.text).map(message => {
-      const item = element('article', 'message'); item.append(element('div', 'message-role', message.role === 'user' ? 'You' : '✦ Margin'));
+      const item = element('article', 'message'); item.append(element('div', 'message-role', message.role === 'user' ? 'You' : '✦ ' + (next.agentName || 'Margin')));
       const body = element('div', 'message-body'); markdown(body, message.text); item.append(body); return item;
     }));
     conversationSignature = signature; if (nearBottom && next.history.length) scroll.scrollTop = scroll.scrollHeight;
@@ -213,9 +228,9 @@ function render(next) {
   visible('busy', !!next.busy); text('busy-text', next.busy);
   text('run-label', next.running ? 'Stop run' : 'Run file');
   $('run').title = next.running ? 'Stop run' : 'Run current file (⌘R)';
-  text('model-label', next.connection.subscription ? next.model + ' · Codex'
+  text('model-label', next.connection.subscription ? claude ? (models.find(m => m.id === next.model)?.name || next.model) : next.model + ' · Codex'
     : next.connection.issue === 'unavailable' ? 'Reconnect tutor'
-    : next.connection.ready ? 'Sign in with ChatGPT' : 'Connect ChatGPT');
+    : claude ? 'Connect Claude' : next.connection.ready ? 'Sign in with ChatGPT' : 'Connect ChatGPT');
   $('model-label').dataset.command = next.connection.subscription ? 'settings' : 'login';
   $('model-label').title = next.connection.message;
   visible('model-label', !next.settings);
@@ -258,7 +273,7 @@ $('ask-input').onkeydown = event => {
   }
 };
 $('save-settings').onclick = () => {
-  if ($('review-delay').reportValidity()) vscode.postMessage({ command: 'saveSettings', model: $('model').value, effort: $('effort').value,
+  if ($('review-delay').reportValidity()) vscode.postMessage({ command: 'saveSettings', agent: state.agent, model: $('model').value, effort: $('effort').value,
     typingHints: $('typing-hints').checked, followCursor: $('follow-cursor').checked, pauseSeconds: $('review-delay').valueAsNumber });
 };
 

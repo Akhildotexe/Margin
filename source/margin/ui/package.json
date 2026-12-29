@@ -1,0 +1,6 @@
+{
+  "name": "margin-motion-vendor",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@chenglou/pretext": "0.0.9" }
+}

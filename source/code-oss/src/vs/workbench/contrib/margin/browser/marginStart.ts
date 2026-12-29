@@ -49,6 +49,7 @@ export class MarginStart extends Disposable {
 		const previous = host.ownerDocument.activeElement;
 		const header = append(this.root, $('div.ms-header'));
 		append(header, $('div.ms-brand', {}, $('span.margin-icon.margin-icon-dart'), $('strong', {}, 'Margin')));
+		this.button(header, 'ms-agents', 'dashboard', localize('start.agents', "Agents & usage"), () => this.run('margin.agents'));
 		this.account = this.button(header, 'ms-account', 'account', localize('start.connect', "Connect ChatGPT"), () => this.run('margin.connect'));
 		this.button(header, 'ms-close', 'arrow-right', localize('start.editor', "Open editor"), dismiss);
 
@@ -169,7 +170,13 @@ export class MarginStart extends Disposable {
 		void this.commands.executeCommand(id).catch(() => { this.error.textContent = localize('start.actionError', "That didn’t open. Try again in a moment."); });
 	}
 
-	setConnection(state: MarginConnection): void {
+	setConnection(state: MarginConnection, claude = false): void {
+		const agents = this.root.querySelector<HTMLButtonElement>('.ms-agents');
+		if (agents) {
+			const usage = claude ? localize('start.claude', "Claude · Agents & usage") : localize('start.agents', "Agents & usage");
+			agents.lastElementChild!.textContent = usage; agents.setAttribute('aria-label', usage);
+		}
+		this.account.hidden = claude;
 		const label = state.subscription ? localize('start.linked', "ChatGPT connected") : localize('start.connect', "Connect ChatGPT");
 		this.account.lastElementChild!.textContent = label;
 		this.account.setAttribute('aria-label', label);
