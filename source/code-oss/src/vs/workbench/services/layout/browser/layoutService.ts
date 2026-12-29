@@ -731,7 +731,7 @@ export function shouldShowCustomTitleBar(configurationService: IConfigurationSer
 
 	// Margin mounts navigation in the main title bar even when all stock controls are off.
 	// Account for it during initial layout, before the toolbar contribution runs.
-	if ((isNative && isMacintosh && window === mainWindow) || !isTitleBarEmpty(configurationService)) {
+	if ((isNative && window === mainWindow) || !isTitleBarEmpty(configurationService)) {
 		return true;
 	}
 

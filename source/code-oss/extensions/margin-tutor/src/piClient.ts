@@ -52,7 +52,7 @@ export class PiClient implements vscode.Disposable {
 	private disposed = false;
 
 	constructor(readonly resources: string, private readonly storage: string) { }
-	get node(): string { return join(this.resources, 'Runtime', 'node'); }
+	get node(): string { return join(this.resources, 'Runtime', process.platform === 'win32' ? 'node.exe' : 'node'); }
 
 	clearModelIssue(): void {
 		if (this.tutorIssue !== 'model') { return; }
@@ -64,7 +64,7 @@ export class PiClient implements vscode.Disposable {
 		if (this.process || this.disposed) { return; }
 		mkdirSync(this.storage, { recursive: true });
 		const child = spawn(this.node, [join(this.resources, 'Harness', 'bridge.mjs')], {
-			cwd: this.storage, env: { ...process.env, MARGIN_DATA_DIR: this.storage }, stdio: ['pipe', 'pipe', 'pipe']
+			windowsHide: true, cwd: this.storage, env: { ...process.env, MARGIN_DATA_DIR: this.storage }, stdio: ['pipe', 'pipe', 'pipe']
 		});
 		this.process = child;
 		clearTimeout(this.startupTimer);
@@ -249,8 +249,8 @@ export class PiClient implements vscode.Disposable {
 		this.changed.fire();
 		let opened = false;
 		try {
-			opened = process.platform === 'darwin'
-				? await this.openMacSignIn(attempt.url)
+			opened = process.platform === 'darwin' || process.platform === 'win32'
+				? await this.openDesktopSignIn(attempt.url)
 				: await vscode.env.openExternal(vscode.Uri.parse(attempt.url, true));
 		} catch { /* Offer to retry without displaying the URL. */ }
 		if (attempt !== this.attempt) { return; }
@@ -258,10 +258,11 @@ export class PiClient implements vscode.Disposable {
 		if (!opened) { this.message = vscode.l10n.t('Your browser didn’t open. Choose Open browser again to retry.'); }
 		this.changed.fire();
 	}
-	private openMacSignIn(url: string): Promise<boolean> {
+	private openDesktopSignIn(url: string): Promise<boolean> {
 		// The bundled helper validates the callback and opens only this OAuth request in the default browser.
 		return new Promise(resolve => {
-			const child = spawn(join(this.resources, 'Runtime', 'MarginSignIn'), [], {
+			const child = spawn(join(this.resources, 'Runtime', process.platform === 'win32' ? 'MarginDesktop.exe' : 'MarginSignIn'), process.platform === 'win32' ? ['signin'] : [], {
+				windowsHide: true,
 				stdio: ['pipe', 'ignore', 'ignore'], timeout: 10_000
 			});
 			child.once('error', () => resolve(false));

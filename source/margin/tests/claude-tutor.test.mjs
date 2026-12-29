@@ -9,8 +9,8 @@ import prompts from '../harness/prompts.cjs';
 test('Claude Code receives isolated chat, lesson, check, review and inline requests, suppresses diagnostics and cancels', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'margin-claude-test-'));
   t.after(() => rm(folder, {recursive:true, force:true}));
-  const file = join(folder,'claude');
-  await writeFile(file, '#!/bin/sh\nexec "' + process.execPath + '" "' + resolve('margin/tests/claude-terminal-fixture.mjs') + '" "$@"\n',{mode:0o700});
+  const file = process.platform === 'win32' ? resolve('margin/tests/claude-terminal-fixture.mjs') : join(folder,'claude');
+  if (process.platform !== 'win32') await writeFile(file, '#!/bin/sh\nexec "' + process.execPath + '" "' + resolve('margin/tests/claude-terminal-fixture.mjs') + '" "$@"\n',{mode:0o700});
   const run = (kind,question='',signal=AbortSignal.timeout(4000)) => {
     const request={kind,question,format:kind==='chat'?'chat':kind==='complete'?'complete':'guidance'};
     return askClaudeCode(file,'sonnet',prompts.promptFor(request),prompts.contextFor(request),signal);

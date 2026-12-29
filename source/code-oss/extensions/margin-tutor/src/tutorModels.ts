@@ -134,7 +134,7 @@ export class TutorModels {
 				{ label: 'Ollama', description: '127.0.0.1:11434', url: 'http://127.0.0.1:11434/v1' },
 				{ label: 'LM Studio', description: '127.0.0.1:1234', url: 'http://127.0.0.1:1234/v1' },
 				{ label: vscode.l10n.t('Other local server'), description: 'OpenAI compatible', url: '' }
-			], { title: vscode.l10n.t('Which server is running on your Mac?'), ignoreFocusOut: true });
+			], { title: vscode.l10n.t('Which server is running on your computer?'), ignoreFocusOut: true });
 			if (!choice) { return; }
 			preset = choice.url;
 		}
@@ -226,7 +226,7 @@ export class TutorModels {
 			const file = await locate('claude');
 			if (!file) { throw new Error(vscode.l10n.t('This model requires Claude Code. Install it or choose another model.')); }
 			try {
-				const reply = await askClaudeCode(file, entry.model, promptFor(request), contextFor(request), signal);
+				const reply = await askClaudeCode(file, entry.model, promptFor(request), contextFor(request), signal, this.pi.node);
 				if (this.limit && !signal.aborted) { this.limit = undefined; this.changed(); }
 				return reply;
 			} catch (error) {

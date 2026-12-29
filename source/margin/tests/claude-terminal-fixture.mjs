@@ -9,7 +9,7 @@ if (args[0] === '--print') {
   assert.equal(args[args.indexOf('--tools')+1], '');
   assert.equal(args[args.indexOf('--output-format')+1], 'json');
   assert.ok(!args.join(' ').includes('Hello Claude'));
-  assert.ok(process.cwd().includes('/margin-tutor-'));
+  assert.ok(process.cwd().replaceAll('\\','/').includes('/margin-tutor-'));
   const model = args[args.indexOf('--model')+1];
   let input = '';
   for await (const chunk of process.stdin) input += chunk;

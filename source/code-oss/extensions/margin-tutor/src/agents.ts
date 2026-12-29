@@ -12,7 +12,7 @@ import { Limits, PiClient } from './piClient';
 
 export class AgentManager implements vscode.Disposable {
 	readonly terminal: ClaudeCode;
-	readonly local = new LocalProviders();
+	readonly local: LocalProviders;
 	private readonly change = new vscode.EventEmitter<void>();
 	readonly onDidChange = this.change.event;
 	private readonly listeners: vscode.Disposable[];
@@ -22,10 +22,12 @@ export class AgentManager implements vscode.Disposable {
 	private error?: string;
 	private version = 0;
 
-	readonly login = new ProviderLogin(() => this.change.fire());
+	readonly login: ProviderLogin;
 	readonly tutor: TutorModels;
 
 	constructor(readonly pi: PiClient, context: vscode.ExtensionContext) {
+		this.local = new LocalProviders(pi.node);
+		this.login = new ProviderLogin(() => this.change.fire(), pi.node);
 		this.tutor = new TutorModels(context, pi, this.login, () => this.change.fire());
 		this.terminal = new ClaudeCode(pi);
 		this.listeners = [this.login,

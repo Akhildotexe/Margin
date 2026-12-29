@@ -61,7 +61,7 @@ export class MarginProcesses extends Disposable {
 		const main = append(this.summary, $('div.margin-process-main'));
 		const headline = append(main, $('h2'));
 		append(headline, this.status).textContent = localize('process.system', "System activity");
-		append(headline, $('span')).textContent = localize('process.allApps', "All apps on this Mac");
+		append(headline, $('span')).textContent = localize('process.allApps', "All apps on this computer");
 		const gauges = append(main, $('div.margin-process-gauges'));
 		for (const kind of resourceKinds) {
 			const meter = append(gauges, $('div.margin-process-gauge'));

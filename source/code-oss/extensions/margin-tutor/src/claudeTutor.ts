@@ -5,7 +5,8 @@
 
 import { execFile } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { providerEnv, providerLaunch } from './providerPlatform.ts';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export function claudeModel(value: string): boolean {
@@ -23,7 +24,7 @@ export class ClaudeLimitError extends Error {
 
 // Only the installed Claude Code client handles authentication. Use a fresh,
 // tool-free print session. Project text goes over stdin, never into argv.
-export async function askClaudeCode(file: string, model: string, system: string, context: object, signal: AbortSignal): Promise<string> {
+export async function askClaudeCode(file: string, model: string, system: string, context: object, signal: AbortSignal, node = process.execPath): Promise<string> {
 	signal.throwIfAborted();
 	if (!claudeModel(model)) { throw new Error('Invalid Claude model'); }
 	const cwd = await mkdtemp(join(tmpdir(), 'margin-tutor-'));
@@ -33,9 +34,10 @@ export async function askClaudeCode(file: string, model: string, system: string,
 		if (model !== 'default') { args.push('--model', model); }
 		return await new Promise<string>((resolve, reject) => {
 			const fail = () => reject(new Error(signal.aborted ? 'cancelled' : 'Claude Code request failed'));
-			const child = execFile(file, args, {
+			const launch = providerLaunch(file, args, node);
+			const child = execFile(launch.shellPath, launch.shellArgs, {
 				cwd, signal, encoding: 'utf8', timeout: 120_000, maxBuffer: 4_000_000,
-				env: { ...process.env, PATH: [homedir() + '/.local/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(':') }
+				windowsHide: true, env: providerEnv()
 			}, (error, stdout) => {
 				if (signal.aborted) { fail(); return; }
 				try {

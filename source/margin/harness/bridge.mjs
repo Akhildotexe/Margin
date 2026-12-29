@@ -9,7 +9,7 @@ import { createAgentSession, ModelRuntime, SessionManager, SettingsManager, Defa
 const { promptFor, contextFor } = prompts;
 const provider = 'openai-codex';
 const emit = value => process.stdout.write(JSON.stringify(value) + '\n');
-const appData = process.env.MARGIN_DATA_DIR || join(homedir(), 'Library/Application Support/Margin Native');
+const appData = process.env.MARGIN_DATA_DIR || (process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData/Roaming'), 'Margin', 'Pi') : join(homedir(), 'Library/Application Support/Margin Native'));
 await mkdir(appData, { recursive: true });
 const runtime = await ModelRuntime.create({ modelsPath: null, allowModelNetwork: false, signal: AbortSignal.timeout(20000) });
 const sessions = new Map();

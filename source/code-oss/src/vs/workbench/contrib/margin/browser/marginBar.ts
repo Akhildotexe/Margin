@@ -8,7 +8,7 @@ import { mainWindow } from '../../../../base/browser/window.js';
 import { RunOnceScheduler } from '../../../../base/common/async.js';
 import { Disposable, DisposableMap, DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { autorun } from '../../../../base/common/observable.js';
-import { isMacintosh } from '../../../../base/common/platform.js';
+import { isMacintosh, isWindows } from '../../../../base/common/platform.js';
 import { localize } from '../../../../nls.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
@@ -105,6 +105,19 @@ export class MarginBar extends Disposable {
 		const settings = this.button(right, 'margin-bar-settings', 'settings', localize('margin.bar.settings', "Settings"), () => this.run('workbench.action.openSettings'));
 
 		append(host, this.root);
+		if (isWindows) {
+			// The Code-OSS caption area accounts for native buttons, zoom and full screen.
+			// Reserve it in both the workspace and the overlaid project picker.
+			const controls = host.querySelector<HTMLElement>('.window-controls-container');
+			if (controls) {
+				const update = () => layout.mainContainer.style.setProperty('--margin-caption-width', controls.getBoundingClientRect().width + 'px');
+				const observer = this._register(new DisposableResizeObserver('MarginCaption', update));
+				this._register(observer.observe(controls));
+				this._register(layout.onDidLayoutContainer(update));
+				this._register(toDisposable(() => layout.mainContainer.style.removeProperty('--margin-caption-width')));
+				update();
+			}
+		}
 		this._register(toDisposable(() => { this.root.remove(); host.classList.remove('margin-has-bar'); }));
 
 		const name = () => { this.project.textContent = workspace.getWorkspace().folders[0]?.name ?? localize('margin.bar.noProject', "Margin"); };

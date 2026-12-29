@@ -146,7 +146,8 @@ export function planProject(idea: string, style: StartStyle, selected?: string):
 			plan.intro = build ? project.intro : 'Start with the layout for ' + project.title + ' and add the interactions one step at a time.';
 			plan.code = project.page(build);
 			plan.next = 'Press ⌘R to open the page. ' + (build ? project.next : 'Edit the heading inside <h1>, save and refresh. Then ask me how to wire up the first control.');
-			return plan;
+			if (process.platform === 'win32') { plan.next = plan.next.replaceAll('⌘R', 'Ctrl+Alt+R'); }
+	return plan;
 		}
 		plan.folder = 'my-website';
 		plan.intro = build ? 'I’ll make a small page with a light and dark theme.' : 'Let’s start with one headline you can change in the browser.';
@@ -158,12 +159,18 @@ export function planProject(idea: string, style: StartStyle, selected?: string):
 		plan.code = build ? 'from random import randint\n\nsecret = randint(1, 10)\nwhile True:\n    guess = input("Guess a number from 1 to 10: ").strip()\n    if guess not in [str(n) for n in range(1, 11)]:\n        print("Enter a number from 1 to 10.")\n    elif int(guess) == secret:\n        print("You got it!")\n        break\n    else:\n        print("Try higher" if int(guess) < secret else "Try lower")\n' : 'secret = "7"\nguess = input("Guess a number: ")\nprint(guess == secret)\n';
 		plan.next = build ? 'Press ⌘R to play. See how many tries it takes to find the number.' : 'Press ⌘R, type 7 and press Enter. Change the secret and try again.';
 	}
+	if (process.platform === 'win32') { plan.next = plan.next.replaceAll('⌘R', 'Ctrl+Alt+R'); }
 	return plan;
+}
+
+export function invalidWindowsName(name: string): boolean {
+	return /[<>"|?*]|[. ]$/.test(name) || /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(name);
 }
 
 /** Create a new direct child only. Never merge with an existing project or follow a same-name symlink. */
 export async function writeProject(parent: string, name: string, plan: ProjectPlan): Promise<string> {
 	const folder = name.trim();
+	if (process.platform === 'win32' && invalidWindowsName(folder)) { throw new Error('Choose a valid Windows folder name without reserved characters or a trailing dot.'); }
 	if (!folder || folder.length > 80 || folder.startsWith('.') || /[\\/:\x00-\x1f\x7f]/.test(folder)) { throw new Error('Pick a folder name without a leading dot, colon or slash.'); }
 	await mkdir(parent, { recursive: true });
 	const directory = join(parent, folder);

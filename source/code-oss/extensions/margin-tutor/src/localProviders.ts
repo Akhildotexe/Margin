@@ -8,6 +8,7 @@ import { access, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { providerLaunch, windowsProvider } from './providerPlatform';
 
 export const providers = [
 	{ id: 'antigravity', name: 'Antigravity', binary: 'agy', setup: 'https://antigravity.google/' },
@@ -18,7 +19,9 @@ export const providers = [
 
 // Never resolve commands from a project's PATH or accept arguments from a workspace.
 export async function locate(binary: string): Promise<string | undefined> {
-	if (vscode.env.remoteName || process.platform !== 'darwin') { return; }
+	if (vscode.env.remoteName) { return; }
+	if (process.platform === 'win32') { return windowsProvider(binary); }
+	if (process.platform !== 'darwin') { return; }
 	for (const dir of [join(homedir(), '.local/bin'), join(homedir(), '.bun/bin'), join(homedir(), '.opencode/bin'), '/opt/homebrew/bin', '/usr/local/bin']) {
 		const file = join(dir, binary);
 		try {
@@ -31,6 +34,7 @@ export async function locate(binary: string): Promise<string | undefined> {
 
 /** Each agent owns its own authentication, prompts and usage display. */
 export class LocalProviders implements vscode.Disposable {
+	constructor(private readonly node: string) { }
 	private readonly changed = new vscode.EventEmitter<void>();
 	readonly onDidChange = this.changed.event;
 	private readonly terminals = new Map<string, vscode.Terminal>();
@@ -81,7 +85,7 @@ export class LocalProviders implements vscode.Disposable {
 				modal: true, detail: vscode.l10n.t('This agent can access your project. Manage sign-in and usage in its terminal.\n\n{0}', file)
 			}, start);
 			if (answer !== start || this.disposed || !vscode.workspace.isTrusted || !vscode.workspace.getWorkspaceFolder(folder.uri)) { return; }
-			const terminal = vscode.window.createTerminal({ name: item.name, shellPath: file, shellArgs: [], cwd: folder.uri, isTransient: true });
+			const terminal = vscode.window.createTerminal({ name: item.name, ...providerLaunch(file, [], this.node), cwd: folder.uri, isTransient: true });
 			this.terminals.set(item.id, terminal);
 			terminal.show(); this.changed.fire();
 		} finally { this.opening = false; }

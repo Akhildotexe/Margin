@@ -124,7 +124,7 @@ export class MarginAgents extends Disposable {
 		const header = append(this.panel, $('div.ma-header'));
 		append(header, $('h2')).textContent = this.managing ? localize('agents.providers', "Providers") : title;
 		append(header, $('span.ma-environment', {}, $('span.codicon.codicon-device-desktop', { 'aria-hidden': 'true' }),
-			$('span', {}, localize('agents.env', "This Mac"))));
+			$('span', {}, localize('agents.env', "This computer"))));
 		const manage = this.button(header, 'manage', this.managing ? localize('agents.done', "Done") : localize('agents.add', "Add provider"), () => {
 			this.managing = !this.managing; this.provider = 'all'; this.render(); this.panel.scrollTop = 0;
 		}, this.managing ? 'check' : 'add');
@@ -169,7 +169,7 @@ export class MarginAgents extends Disposable {
 	}
 
 	private catalog(local: LocalProvider[]): void {
-		append(this.panel, $('p.ma-help')).textContent = localize('agents.pick', "Choose a tutor model or connect an agent on this Mac.");
+		append(this.panel, $('p.ma-help')).textContent = localize('agents.pick', "Choose a tutor model or connect an agent on this computer.");
 		const choices = append(this.panel, $('div.ma-choices'));
 		for (const [id, icon, name, hint] of [
 			['local', 'device-desktop', localize('agents.localModel', "Local model"), "Ollama · LM Studio"],
@@ -277,7 +277,7 @@ export class MarginAgents extends Disposable {
 			if (this.provider !== 'all' && this.provider !== item.id) { continue; }
 			const browser = item.installed && this.supportsLogin(item.id);
 			const row = this.providerRow(item.id, item.name, browser ? this.loginHint(item) : item.running ? localize('agents.running', "Running in Terminal")
-				: item.installed ? localize('agents.local', "Sign in and check usage in Terminal") : localize('agents.missing', "Not detected on this Mac"));
+				: item.installed ? localize('agents.local', "Sign in and check usage in Terminal") : localize('agents.missing', "Not detected on this computer"));
 			if (item.installed) {
 				if (browser) { this.login(row, item.id, item.name, item); }
 				const host = browser ? append(row.parentElement!, $('div.ma-links')) : row;
@@ -291,7 +291,7 @@ export class MarginAgents extends Disposable {
 	}
 
 	private loginHint(login: BrowserLogin): string {
-		return login.pending ? localize('agents.continue', "Finish in your browser…") : login.linked ? localize('agents.signed', "Signed in on this Mac") : localize('agents.browser', "Browser sign-in");
+		return login.pending ? localize('agents.continue', "Finish in your browser…") : login.linked ? localize('agents.signed', "Signed in on this computer") : localize('agents.browser', "Browser sign-in");
 	}
 
 	private terminal(session: AgentStatus['terminal']): void {
@@ -301,7 +301,7 @@ export class MarginAgents extends Disposable {
 		const details = append(top, $('div.ma-detail'));
 		append(details, $('h3')).textContent = 'Claude Code';
 		if (!session) {
-			append(details, $('p')).textContent = localize('agents.missing', "Not detected on this Mac");
+			append(details, $('p')).textContent = localize('agents.missing', "Not detected on this computer");
 			this.button(top, 'setup', localize('agents.setup', "Set up"), () => this.run('margin.agentLink', 'setup'), 'link-external').classList.add('ma-use');
 			return;
 		}

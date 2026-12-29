@@ -20,6 +20,14 @@
 }
 .monaco-workbench.fullscreen .margin-bar { padding-left: 12px; }
 
+/* Windows puts its caption buttons on the right. Keep the native hit area and
+   leave access to the menu bar via Alt without overlapping the navigation. */
+.monaco-workbench.windows .margin-bar { padding-left: 12px; right: var(--margin-caption-width, 138px); overflow-x: auto; scrollbar-width: none; }
+.monaco-workbench.windows.fullscreen .margin-bar { right: 0; }
+.monaco-workbench.windows .part.titlebar.margin-has-bar .titlebar-right > .window-controls-container { visibility: visible; pointer-events: auto; }
+.monaco-workbench.windows .part.titlebar.margin-has-bar:not(:has(.menubar:focus-within, .menubar.open)) .titlebar-left { opacity: 0; pointer-events: none; }
+.monaco-workbench.windows .part.titlebar.margin-has-bar:has(.menubar:focus-within, .menubar.open) .margin-bar { visibility: hidden; }
+
 .margin-bar-button {
 	-webkit-app-region: no-drag; flex: none; box-sizing: border-box;
 	display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;

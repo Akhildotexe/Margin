@@ -1,4 +1,5 @@
 import { execFile } from 'child_process';
+import { join } from 'node:path';
 import * as os from 'os';
 import * as vscode from 'vscode';
 
@@ -6,7 +7,7 @@ import * as vscode from 'vscode';
 export interface Vitals { cpu?: number; cores: number; gpu?: number; memoryUsed?: number; memoryTotal: number }
 
 function read(file: string, args: string[]): Promise<string> {
-	return new Promise(resolve => execFile(file, args, { timeout: 2500, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => resolve(error ? '' : stdout)));
+	return new Promise(resolve => execFile(file, args, { windowsHide: true, timeout: 2500, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => resolve(error ? '' : stdout)));
 }
 
 function cpuTimes(): { idle: number; total: number } {
@@ -29,7 +30,11 @@ async function memoryUsed(): Promise<number | undefined> {
 }
 
 /** The busiest graphics device, read from the system registry. Needs no admin rights. */
-async function gpu(): Promise<number | undefined> {
+async function gpu(extension: string): Promise<number | undefined> {
+	if (process.platform === 'win32') {
+		const value = (await read(join(extension, 'resources/Runtime/MarginDesktop.exe'), ['gpu'])).trim();
+		return value && Number.isFinite(Number(value)) ? Math.min(1, Math.max(0, Number(value) / 100)) : undefined;
+	}
 	if (process.platform !== 'darwin') { return undefined; }
 	const text = await read('/usr/sbin/ioreg', ['-r', '-d', '1', '-w', '0', '-c', 'IOAccelerator']);
 	const values = [...text.matchAll(/"Device Utilization %"=(?<percent>\d+)/g)].map(match => Number(match.groups?.percent));
@@ -37,7 +42,7 @@ async function gpu(): Promise<number | undefined> {
 }
 
 /** Samples the machine every three seconds, or every twelve while the window is in the background, and hands each reading to `send`. */
-export function startVitals(send: (vitals: Vitals) => void): vscode.Disposable {
+export function startVitals(send: (vitals: Vitals) => void, extension: string): vscode.Disposable {
 	let last = cpuTimes();
 	const cores = os.cpus().length;
 	let busy = false;
@@ -50,7 +55,7 @@ export function startVitals(send: (vitals: Vitals) => void): vscode.Disposable {
 			const total = now.total - last.total;
 			const cpu = total > 0 ? 1 - (now.idle - last.idle) / total : undefined;
 			last = now;
-			const [used, graphics] = await Promise.all([memoryUsed(), gpu()]);
+			const [used, graphics] = await Promise.all([memoryUsed(), gpu(extension)]);
 			send({ cpu, cores, gpu: graphics, memoryUsed: used, memoryTotal: os.totalmem() });
 		} finally {
 			busy = false;

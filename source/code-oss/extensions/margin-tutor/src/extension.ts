@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { join, dirname, basename } from 'node:path';
 import { lstat, readFile, mkdir, cp } from 'node:fs/promises';
+import { createServer, type Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawn, ChildProcess } from 'node:child_process';
@@ -60,6 +61,7 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 	private stopping = false;
 	private launching = false;
 	private runCommand = '';
+	private outputPipe?: Server;
 	private connected = false;
 	private lastReview = 0;
 	private lastAutoKey = '';
@@ -236,6 +238,7 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 			}),
 			vscode.tasks.onDidEndTaskProcess(event => {
 				if (event.execution !== this.task || !this.runEvidence) { return; }
+				this.closeOutputPipe();
 				this.runEvidence.exitCode = event.exitCode; this.runEvidence.finishedAt = new Date().toISOString();
 				this.task = undefined;
 				const stopped = this.stopping;
@@ -258,6 +261,7 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 			vscode.tasks.onDidEndTask(event => {
 				// Tasks that fail before starting a process may have no exit event.
 				if (event.execution !== this.task) { return; }
+				this.closeOutputPipe();
 				workbench('margin.internal.runStatus', { state: this.stopping ? 'cancelled' : 'failed', file: basename(this.editor?.document.fileName || '') });
 				this.task = undefined; this.stopping = false; this.refresh();
 			}),
@@ -422,7 +426,8 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		view.webview.options = { enableScripts: true, localResourceRoots: [media] };
 		const nonce = randomBytes(24).toString('base64');
 		const template = await readFile(join(media.fsPath, 'tutor.html'), 'utf8');
-		view.webview.html = template.replaceAll('{{cspSource}}', view.webview.cspSource).replaceAll('{{nonce}}', nonce)
+		const html = process.platform === 'win32' ? template.replaceAll('⌥⌘', 'Ctrl+Alt+').replaceAll('⌘R', 'Ctrl+Alt+R') : template;
+		view.webview.html = html.replaceAll('{{cspSource}}', view.webview.cspSource).replaceAll('{{nonce}}', nonce)
 			.replaceAll('{{style}}', view.webview.asWebviewUri(vscode.Uri.joinPath(media, 'tutor.css')).toString())
 			.replaceAll('{{script}}', view.webview.asWebviewUri(vscode.Uri.joinPath(media, 'tutor.js')).toString());
 		this.disposables.push(view.webview.onDidReceiveMessage((message: ViewMessage) => { void this.receive(message).catch(error => this.report(error)); }));
@@ -703,8 +708,10 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 			const previous = this.lesson && this.lesson.index > 0 ? this.lesson.steps[this.lesson.index - 1] : undefined;
 			const anchored = previous?.target === 'code' ? anchorStep(previous, doc.getText()) : undefined;
 			const line = anchored?.line || Math.max(1, this.editor.selection.active.line + 1);
-			const mentionsRun = /⌘\s*R|command-?r|cmd-?r/i.test(step.action);
-			const action = (step.target === 'terminal' || step.target === 'debug') && !mentionsRun ? vscode.l10n.t('{0} Press ⌘R to run this file.', step.action) : step.action;
+			const runKey = process.platform === 'win32' ? 'Ctrl+Alt+R' : '⌘R';
+			const instruction = step.action.replace(/⌘\s*R|command-?r|cmd-?r/gi, runKey);
+			const mentionsRun = /ctrl\+alt\+r|⌘\s*R|command-?r|cmd-?r/i.test(step.action);
+			const action = (step.target === 'terminal' || step.target === 'debug') && !mentionsRun ? vscode.l10n.t('{0} Press {1} to run this file.', instruction, runKey) : instruction;
 			await vscode.commands.executeCommand('margin.internal.annotate', { uri: doc.uri.toString(), version: doc.version, line, endLine: line, title: step.title, explanation: step.explanation, action, code: '', quote: '', mode: this.lesson ? 'guide' : 'watch', reveal: false, compact: true, stepIndex: this.lesson?.index, stepCount: this.lesson?.steps.length });
 		}
 	}
@@ -864,6 +871,11 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		finally { if (this.controller === controller) { this.chatting = false; this.busy = ''; this.controller = undefined; this.refresh('save'); } }
 	}
 
+	private closeOutputPipe(): void {
+		this.outputPipe?.close();
+		this.outputPipe = undefined;
+	}
+
 	private async run(): Promise<void> {
 		if (this.task) { this.stopping = true; this.task.terminate(); return; }
 		if (this.launching) { return; }
@@ -878,6 +890,7 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		try {
 			await this.launch(editor);
 		} catch {
+			this.closeOutputPipe();
 			workbench('margin.internal.runStatus', { state: 'failed', file: basename(editor.document.fileName) });
 			this.notice = vscode.l10n.t('Run didn’t start. Check the terminal and your language tools.');
 			this.refresh();
@@ -891,7 +904,7 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		if (doc.languageId === 'html' && doc.uri.scheme === 'file') {
 			const opened = await vscode.env.openExternal(doc.uri);
 			workbench('margin.internal.runStatus', { state: opened ? 'finished' : 'failed', file: basename(doc.fileName) });
-			this.notice = opened ? vscode.l10n.t('Opened in your browser. Save your edits and refresh the page.') : vscode.l10n.t('Couldn’t open the page. Try opening the file from Finder.');
+			this.notice = opened ? vscode.l10n.t('Opened in your browser. Save your edits and refresh the page.') : vscode.l10n.t('Couldn’t open the page. Open the file in your browser.');
 			this.refresh(); return;
 		}
 		const file = quoteShell(doc.uri.fsPath);
@@ -906,11 +919,29 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		const command = commands[doc.languageId];
 		if (!command) { workbench('margin.internal.runStatus', { state: 'unsupported' }); await vscode.commands.executeCommand('workbench.action.tasks.runTask'); return; }
 		await mkdir(this.context.globalStorageUri.fsPath, { recursive: true });
-		const task = new vscode.Task({ type: 'margin', file: doc.uri.toString() }, vscode.TaskScope.Workspace, vscode.l10n.t('Run {0}', basename(doc.fileName)), 'Margin', new vscode.ShellExecution(command, { cwd: dirname(doc.uri.fsPath) }));
+		const cwd = dirname(doc.uri.fsPath);
+		let execution: vscode.ProcessExecution | vscode.ShellExecution;
+		const evidence = { uri: doc.uri.toString(), documentVersion: doc.version, output: '' };
+		if (process.platform === 'win32') {
+			const id = randomBytes(16).toString('hex');
+			const pipe = '\\\\.\\pipe\\margin-run-' + id;
+			const server = this.outputPipe = createServer(socket => {
+				socket.setEncoding('utf8');
+				socket.setTimeout(1500, () => socket.destroy());
+				socket.on('error', () => socket.destroy());
+				socket.on('data', chunk => { evidence.output = (evidence.output + chunk).slice(-12000); });
+			});
+			await new Promise<void>((ok, fail) => { server.once('error', fail); server.listen(pipe, ok); });
+			execution = new vscode.ProcessExecution(this.pi.node, [join(this.resources, 'Harness/run-windows.cjs'),
+				doc.languageId, doc.uri.fsPath, join(this.context.globalStorageUri.fsPath, id + '.exe'), pipe], { cwd });
+		} else {
+			execution = new vscode.ShellExecution(command, { cwd });
+		}
+		const task = new vscode.Task({ type: 'margin', file: doc.uri.toString() }, vscode.TaskScope.Workspace, vscode.l10n.t('Run {0}', basename(doc.fileName)), 'Margin', execution);
 		task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, focus: true, clear: true,
-			echo: this.starter?.uri !== doc.uri.toString(), showReuseMessage: false };
-		this.runEvidence = { uri: doc.uri.toString(), documentVersion: doc.version, output: '' };
-		this.runCommand = command;
+			echo: process.platform !== 'win32' && this.starter?.uri !== doc.uri.toString(), showReuseMessage: false };
+		this.runEvidence = evidence;
+		this.runCommand = process.platform === 'win32' ? '' : command;
 		this.task = await vscode.tasks.executeTask(task);
 		workbench('margin.internal.runStatus', { state: 'started' }); this.refresh();
 	}
@@ -920,9 +951,11 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		const step = this.lesson?.steps[this.lesson.index] || this.observation;
 		const narration = text || (step ? `${step.title}. ${step.explanation} ${step.action}` : this.history.filter(item => item.role === 'assistant').at(-1)?.text);
 		if (!narration) { return; }
-		const child = spawn(join(this.resources, 'MarginVoice'), [], { stdio: ['pipe', 'ignore', 'ignore'] });
+		const windows = process.platform === 'win32';
+		const child = spawn(join(this.resources, windows ? 'Runtime/MarginDesktop.exe' : 'MarginVoice'), windows ? ['speak'] : [], { windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] });
 		this.voice = child;
 		child.on('error', () => this.report(new Error(vscode.l10n.t('Voice narration could not start.'))));
+		child.stdin?.on('error', () => child.kill());
 		child.stdin?.end(narration.slice(0, 6000));
 	}
 
@@ -954,11 +987,11 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		] };
 		this.refresh(); await this.showStep();
 	}
-	dispose(): void { this.disposed = true; clearTimeout(this.saveTimer); void this.saveSession(); this.stop(); this.voice?.kill(); for (const disposable of this.disposables) { disposable.dispose(); } }
+	dispose(): void { this.disposed = true; clearTimeout(this.saveTimer); void this.saveSession(); this.stop(); this.closeOutputPipe(); this.voice?.kill(); for (const disposable of this.disposables) { disposable.dispose(); } }
 }
 
 export function activate(context: vscode.ExtensionContext): void {
 	context.subscriptions.push(new Tutor(context));
 	// Feeds the top bar's activity meters (UI only; no tutor logic depends on it).
-	context.subscriptions.push(startVitals(vitals => workbench('margin.internal.vitals', vitals)));
+	context.subscriptions.push(startVitals(vitals => workbench('margin.internal.vitals', vitals), context.extensionPath));
 }

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
+import { providerEnv, providerLaunch } from './providerPlatform';
 import { locate } from './localProviders';
 
 const flows = new Map([
@@ -10,15 +11,16 @@ const flows = new Map([
 ]);
 
 // The installed CLI owns the browser, callback and credentials. Never forward its login output.
-async function run(binary: string, args: string[], signal: AbortSignal, check: boolean): Promise<boolean> {
+async function run(node: string, binary: string, args: string[], signal: AbortSignal, check: boolean): Promise<boolean> {
 	const file = await locate(binary);
 	if (!file || signal.aborted) { return false; }
 	return new Promise(resolve => {
 		const json = check && binary === 'claude';
-		const child = spawn(file, args, {
+		const launch = providerLaunch(file, args, node);
+		const child = spawn(launch.shellPath, launch.shellArgs, {
 			cwd: homedir(), signal, timeout: check ? 10_000 : 300_000,
 			stdio: ['ignore', json ? 'pipe' : 'ignore', 'ignore'],
-			env: { ...process.env, PATH: [homedir() + '/.local/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(':') }
+			windowsHide: true, env: providerEnv()
 		});
 		let output = '';
 		child.stdout?.on('data', chunk => { if (output.length < 16384) { output += chunk; } });
@@ -39,7 +41,7 @@ export class ProviderLogin implements vscode.Disposable {
 	private lastCheck = 0;
 	private generation = 0;
 
-	constructor(private readonly changed: () => void) { }
+	constructor(private readonly changed: () => void, private readonly node: string) { }
 
 	state(id: string) {
 		return { linked: this.linked.has(id), pending: this.pending.has(id), error: this.errors.get(id) };
@@ -53,7 +55,7 @@ export class ProviderLogin implements vscode.Disposable {
 		let changed = false;
 		await Promise.all(Array.from(flows, async ([id, flow]) => {
 			if (!flow.status || this.pending.has(id)) { return; }
-			const linked = await run(flow.binary, flow.status, this.lifetime.signal, true).catch(() => false);
+			const linked = await run(this.node, flow.binary, flow.status, this.lifetime.signal, true).catch(() => false);
 			if (this.lifetime.signal.aborted || generation !== this.generation || this.pending.has(id)) { return; }
 			if (linked !== this.linked.has(id) || (linked && this.errors.has(id))) { changed = true; }
 			if (linked) { this.linked.add(id); this.errors.delete(id); } else { this.linked.delete(id); }
@@ -63,7 +65,7 @@ export class ProviderLogin implements vscode.Disposable {
 	}
 
 	async ensureClaude(): Promise<boolean> {
-		if (await run('claude', ['auth', 'status', '--json'], this.lifetime.signal, true).catch(() => false)) {
+		if (await run(this.node, 'claude', ['auth', 'status', '--json'], this.lifetime.signal, true).catch(() => false)) {
 			this.linked.add('claude'); this.errors.delete('claude'); this.changed();
 			return true;
 		}
@@ -85,8 +87,8 @@ export class ProviderLogin implements vscode.Disposable {
 		this.generation++;
 		this.pending.set(id, controller); this.linked.delete(id); this.errors.delete(id); this.changed();
 		try {
-			const ok = await run(flow.binary, flow.login, controller.signal, false);
-			if (!ok || (flow.status && !await run(flow.binary, flow.status, controller.signal, true))) { throw new Error(); }
+			const ok = await run(this.node, flow.binary, flow.login, controller.signal, false);
+			if (!ok || (flow.status && !await run(this.node, flow.binary, flow.status, controller.signal, true))) { throw new Error(); }
 			this.linked.add(id);
 		} catch {
 			if (!controller.signal.aborted) {

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { $, append, addDisposableListener, EventType } from '../../../../base/browser/dom.js';
+import { isMacintosh } from '../../../../base/common/platform.js';
 import { RunOnceScheduler } from '../../../../base/common/async.js';
 import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { autorun } from '../../../../base/common/observable.js';
@@ -51,7 +52,7 @@ export class MarginPill extends Disposable {
 	) {
 		super();
 		this.root.type = 'button';
-		this.key.textContent = '⌥⌘J';
+		this.key.textContent = isMacintosh ? '⌥⌘J' : 'Ctrl+Alt+J';
 		this.glyph.setAttribute('aria-hidden', 'true');
 		this._register(hover.setupDelayedHover(this.root, { content: localize('margin.pillHover', "Ask Margo for a hint or a step-by-step walkthrough.") }));
 		this._register(addDisposableListener(this.root, EventType.CLICK, () => { void commands.executeCommand('margin.ask'); }));

@@ -69,6 +69,7 @@ if ((git.exe -C $engine rev-parse HEAD) -ne $pin) { throw 'Unexpected Code-OSS r
 Copy-Tree "$repo/source" $WorkDir @('/XD', '.git', 'node_modules', 'out', 'dist', '.build', 'artifacts', 'release', '/XF', '.env', '.env.*', '.DS_Store')
 Push-Location $engine
 try {
+    Invoke-Program node.exe @("$repo/windows/prepare.mjs")
     Write-Host 'Installing pinned dependencies'
     Invoke-Program npm.cmd @('ci','--prefix','extensions/margin-tutor','--include=dev','--ignore-scripts')
     Invoke-Program npm.cmd @('ci','--prefix',"$WorkDir/margin/harness",'--ignore-scripts')
@@ -82,4 +83,14 @@ try {
 } finally { Pop-Location }
 if (!(Test-Path "$package/Margin.exe")) { throw 'Missing Margin.exe' }
 New-Item -ItemType Directory -Path $release | Out-Null
-Get-FileHash "$package/Margin.exe" | Select-Object -ExpandProperty Hash | Out-File "$release/engine-build.txt"
+Write-Host 'Assembling the Windows release'
+. "$repo/windows/assemble.ps1"
+# Preview build for desktop review. Capture test results without publishing downloads.
+try {
+    Invoke-Program node.exe @("$repo/windows/desktop-test.mjs",$engine,$package,$release)
+    'PASS' | Out-File "$release/preview.txt"
+} catch {
+    Write-Warning $_
+    'FAILED' | Out-File "$release/preview.txt"
+}
+try { . "$repo/windows/package.ps1" } catch { Write-Warning $_; "Package failed" | Out-File "$release/package-error.txt" }

@@ -290,7 +290,7 @@ export class MainNativeTitlebarPart extends NativeTitlebarPart {
 
 	/** Margin's top bar is taller than the stock title; the window buttons re-centre from this height. */
 	override get minimumHeight(): number {
-		return isMacintosh ? 44 / (this.preventZoom ? getZoomFactor(getWindow(this.element)) : 1) : super.minimumHeight;
+		return isMacintosh || isWindows ? 44 / (this.preventZoom ? getZoomFactor(getWindow(this.element)) : 1) : super.minimumHeight;
 	}
 
 	constructor(

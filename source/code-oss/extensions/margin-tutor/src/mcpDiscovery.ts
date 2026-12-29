@@ -140,12 +140,14 @@ export async function discoverProjectMcps(root: string, home: string): Promise<F
 	};
 	for (const path of configs) { register(entries(await load(root, path, path), path), path, 'project'); }
 	const claude = await load(home, '.claude.json', 'Claude Code settings');
-	const projectServers = (path: string) => record(record(record(claude.projects)[path]).mcpServers);
+	const key = (path: string) => process.platform === 'win32' ? path.replace(/\\/g, '/').replace(/\/$/, '').toLowerCase() : path;
+	const projects = new Map(Object.entries(record(claude.projects)).map(([path, value]) => [key(path), value]));
+	const projectServers = (path: string) => record(record(projects.get(key(path))).mcpServers);
 	register(projectServers(root), 'Claude Code · project', 'project');
 	register(record(claude.mcpServers), 'Claude Code', 'shared');
 	for (const [path, label] of [
 		['.cursor/mcp.json', 'Cursor'], ['.codex/config.toml', 'Codex'], ['.gemini/settings.json', 'Gemini'],
-		['Library/Application Support/Claude/claude_desktop_config.json', 'Claude Desktop']
+		[(process.platform === 'win32' ? 'AppData/Roaming' : 'Library/Application Support') + '/Claude/claude_desktop_config.json', 'Claude Desktop']
 	]) {
 		register(entries(await load(home, path, label + ' settings'), path), label, 'shared');
 	}

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { planProject, writeProject } from '../../code-oss/extensions/margin-tutor/src/starter.ts';
+import { planProject, writeProject, invalidWindowsName } from '../../code-oss/extensions/margin-tutor/src/starter.ts';
 import { toolbarItems, toolbarState, placeTool } from '../../code-oss/src/vs/workbench/contrib/margin/browser/marginToolbarState.ts';
 import { groupProcesses } from '../../code-oss/src/vs/workbench/contrib/margin/browser/marginActivity.ts';
 
@@ -88,7 +88,7 @@ test('project creation refuses traversal, symlinks and collisions, including two
   const attempts = await Promise.allSettled([writeProject(root, 'Hello there', plan), writeProject(root, 'Hello there', plan)]);
   assert.equal(attempts.filter(x => x.status === 'fulfilled').length, 1);
   const existing = join(root, 'Hello there');
-  await symlink(existing, join(root, 'alias'));
+  await symlink(existing, join(root, 'alias'), 'dir');
   await assert.rejects(writeProject(root, 'alias', planProject('website', 'build')), /already exists/);
   await assert.rejects(writeProject(root, 'Hello there', planProject('game', 'build')), /already exists/);
   assert.deepEqual(await readdir(existing), ['main.py']);
@@ -102,7 +102,7 @@ for (const language of ['python', 'javascript', 'typescript']) {
     const plan = planProject('tic-tac-toe', 'build', language);
     const folder = await writeProject(root, 'Play here', plan);
     const run = input => {
-      const runner = language === 'python' ? 'python3' : process.execPath;
+      const runner = language === 'python' ? (process.platform === 'win32' ? 'python' : 'python3') : process.execPath;
       const args = language === 'typescript' ? ['--experimental-strip-types', plan.file] : [plan.file];
       const child = spawnSync(runner, args, { cwd: folder, encoding: 'utf8', input, timeout: 5000 });
       assert.equal(child.status, 0, child.stderr);
@@ -113,3 +113,8 @@ for (const language of ['python', 'javascript', 'typescript']) {
     assert.equal(run('1\n2\n3\n5\n4\n6\n8\n7\n9\n'), "It's a draw!");
   });
 }
+
+test('Windows rejects device aliases and unsupported folder characters', () => {
+  for (const name of ['CON', 'nul.txt', 'COM1', 'LPT2.txt', 'notes.', 'game?', 'my*file', 'a<b']) assert.ok(invalidWindowsName(name), name);
+  for (const name of ['COM10', 'Café', "James’ app", 'My app & friends']) assert.ok(!invalidWindowsName(name), name);
+});

@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 
 // Validate the compiler's integrity manifest. Never rewrite expected hashes to
 // accommodate a bad copy: a mismatch must stop packaging or installation.
-const root = join(process.argv[2], 'Contents/Resources/app');
+const windows = process.platform === 'win32';
+const root = join(process.argv[2], windows ? 'resources/app' : 'Contents/Resources/app');
 const product = JSON.parse(readFileSync(join(root, 'product.json'), 'utf8'));
 assert.ok(Object.keys(product.checksums || {}).length >= 10, 'Missing upstream integrity manifest');
 for (const [file, expected] of Object.entries(product.checksums)) {
@@ -28,7 +29,7 @@ for (const file of files) {
   const info = statSync(join(tutor, file));
   assert.ok(info.isFile() && info.size > 0, `Missing or empty Tutor resource: ${file}`);
 }
-for (const client of ['node', 'codex', 'MarginSignIn']) {
+for (const client of windows ? ['node.exe', 'codex.exe', 'MarginDesktop.exe'] : ['node', 'codex', 'MarginSignIn']) {
   const path = join(tutor, 'resources/Runtime', client);
   assert.ok(statSync(path).isFile(), `Missing bundled client: ${client}`);
   accessSync(path, constants.X_OK);

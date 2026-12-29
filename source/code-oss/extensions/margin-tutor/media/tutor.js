@@ -1,6 +1,7 @@
 /* All model content is rendered as text nodes. No HTML or command links are accepted. */
 const vscode = acquireVsCodeApi();
 const $ = id => document.getElementById(id);
+const runShortcut = $('run').querySelector('kbd').textContent;
 const assistantName = $('agent-name').textContent;
 const send = (command, value) => vscode.postMessage({ command, value, agent: state.agent });
 let state = {};
@@ -92,7 +93,7 @@ function renderTyping(feedback) {
 }
 function staleMessage(next) {
   if (!next.live || !next.connection.subscription) return 'Your code changed. Choose Check now when you’re ready.';
-  if (next.lesson.steps[next.lesson.index]?.check === 'run') return 'Run this version with ⌘R to check the result.';
+  if (next.lesson.steps[next.lesson.index]?.check === 'run') return 'Run this version with ' + runShortcut + ' to check the result.';
   return 'Keep coding. I’ll check your change when you pause.';
 }
 function inSession() {
@@ -234,7 +235,7 @@ function render(next) {
   }
   visible('busy', !!next.busy); text('busy-text', next.busy);
   text('run-label', next.running ? 'Stop run' : 'Run file');
-  $('run').title = next.running ? 'Stop run' : 'Run current file (⌘R)';
+  $('run').title = next.running ? 'Stop run' : 'Run current file (' + runShortcut + ')';
   text('model-label', next.connection.subscription ? 'Model' : 'Choose model');
   visible('model-label', !next.settings);
   renderTyping(next.feedback);

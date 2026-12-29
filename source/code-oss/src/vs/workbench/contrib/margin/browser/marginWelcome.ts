@@ -5,6 +5,7 @@
 
 import './marginWelcome.css';
 import { $, addDisposableListener, append, EventType } from '../../../../base/browser/dom.js';
+import { isMacintosh } from '../../../../base/common/platform.js';
 import { RunOnceScheduler } from '../../../../base/common/async.js';
 import { Disposable, DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
@@ -173,7 +174,7 @@ export class MarginWelcome extends Disposable {
 
 	private ready(step: HTMLElement): void {
 		append(step, $('h2')).textContent = localize('margin.welcome.ready', "You're all set.");
-		append(step, $('p')).textContent = localize('margin.welcome.readyBody', "Start typing and I'll follow along. Press ⌥⌘J any time to ask how to do something.");
+		append(step, $('p')).textContent = localize('margin.welcome.readyBody', "Start typing and I'll follow along. Press {0} any time to ask how to do something.", isMacintosh ? '⌥⌘J' : 'Ctrl+Alt+J');
 		if (!this.connection.subscription) { append(step, $('p.margin-welcome-fine')).textContent = localize('margin.welcome.later', "You can connect later from Usage."); }
 		const row = append(step, $('div.margin-welcome-actions'));
 		this.button(row, localize('margin.welcome.back', "Back"), 'quiet', () => this.show(1, -1));

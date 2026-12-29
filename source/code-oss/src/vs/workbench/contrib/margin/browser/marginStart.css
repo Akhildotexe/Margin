@@ -17,6 +17,8 @@
 }
 .margin-start .ms-header { min-height: 58px; gap: 5px; padding: 10px 20px; -webkit-app-region: drag; }
 .mac .margin-start .ms-header { padding-left: 92px; }
+.windows:not(.fullscreen) .margin-start .ms-header { padding-right: calc(14px + var(--margin-caption-width, 138px)); }
+.windows .margin-start .ms-header { flex-wrap: wrap; }
 .margin-start .ms-brand { gap: 7px; margin-right: auto; font-size: 16px; letter-spacing: -.45px; }
 .margin-start .ms-brand .margin-icon { color: var(--margin-buddy); width: 20px; height: 20px; }
 .margin-start .ms-header button { -webkit-app-region: no-drag; font-size: 13px; font-weight: 500; color: var(--mx-muted); }

@@ -4,10 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
-import { access, mkdtemp, rm, stat } from 'node:fs/promises';
-import { constants } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { locate } from './localProviders';
+import { providerLaunch } from './providerPlatform';
 import { createServer, Server } from 'node:net';
-import { homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { quoteShell } from './guidance';
 import type { Limits, PiClient } from './piClient';
@@ -15,7 +17,7 @@ import type { Limits, PiClient } from './piClient';
 /**
  * The unmodified local CLI owns sign-in and all interaction. No prompt, API key
  * or account credential crosses this boundary. The per-session status line sends
- * numeric limit observations to a private Unix socket and nothing else.
+ * numeric limit observations to a private socket or named pipe and nothing else.
  */
 export class ClaudeCode implements vscode.Disposable {
 	private readonly change = new vscode.EventEmitter<void>();
@@ -47,17 +49,9 @@ export class ClaudeCode implements vscode.Disposable {
 	}
 
 	async detect(): Promise<void> {
-		if (vscode.env.remoteName || process.platform !== 'darwin' || this.terminal || this.starting) { return; }
-		// Never execute a project-provided binary or search a workspace's PATH.
-		for (const path of [join(homedir(), '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude']) {
-			try {
-				await access(path, constants.X_OK);
-				if (!(await stat(path)).isFile()) { continue; }
-				if (!this.disposed && this.executable !== path) { this.executable = path; this.change.fire(); }
-				return;
-			} catch { /* Try the next standard location. */ }
-		}
-		if (this.executable) { this.executable = undefined; this.change.fire(); }
+		if (this.terminal || this.starting) { return; }
+		const file = await locate('claude');
+		if (!this.disposed && this.executable !== file) { this.executable = file; this.change.fire(); }
 	}
 
 	async open(): Promise<void> {
@@ -76,10 +70,11 @@ export class ClaudeCode implements vscode.Disposable {
 				detail: vscode.l10n.t('Use your own sign-in inside Claude Code. For this session, Margin replaces the terminal status line to show plan limits after a reply. Your saved settings stay unchanged.\n\n{0}', this.executable)
 			}, start);
 			if (answer !== start || this.disposed || !vscode.workspace.isTrusted || !vscode.workspace.getWorkspaceFolder(folder.uri)) { return; }
-			const directory = await mkdtemp('/tmp/margin-plan-');
+			const windows = process.platform === 'win32';
+			const directory = await mkdtemp(join(windows ? tmpdir() : '/tmp', 'margin-plan-'));
 			if (this.disposed) { await rm(directory, { recursive: true, force: true }); return; }
 			this.directory = directory;
-			const address = join(directory, 'usage.sock');
+			const address = windows ? '\\\\.\\pipe\\margin-' + randomUUID() : join(directory, 'usage.sock');
 			const server: Server = this.socket = createServer(socket => {
 				let buffer = '';
 				socket.setTimeout(1500, () => socket.destroy());
@@ -97,10 +92,15 @@ export class ClaudeCode implements vscode.Disposable {
 			});
 			if (this.disposed) { this.reset(); return; }
 			server.on('error', () => { this.error = vscode.l10n.t('Plan updates stopped. Use /usage in the terminal.'); this.change.fire(); });
-			const command = [this.pi.node, join(this.pi.resources, 'Harness/claude-status.mjs'), address].map(quoteShell).join(' ');
+			const helper = join(this.pi.resources, 'Harness/claude-status.mjs');
+			const command = windows ? "powershell.exe -NoProfile -NonInteractive -Command '& $env:MARGIN_STATUS_NODE $env:MARGIN_STATUS_HELPER $env:MARGIN_STATUS_PIPE'"
+				: [this.pi.node, helper, address].map(quoteShell).join(' ');
 			const settings = JSON.stringify({ statusLine: { type: 'command', command } });
+			const file = join(directory, 'status.json');
+			if (windows) { await writeFile(file, settings, { flag: 'wx' }); }
 			this.terminal = vscode.window.createTerminal({
-				name: 'Claude Code', shellPath: this.executable, shellArgs: ['--settings', settings],
+				name: 'Claude Code', ...providerLaunch(this.executable, ['--settings', windows ? file : settings], this.pi.node),
+				env: windows ? { MARGIN_STATUS_NODE: this.pi.node, MARGIN_STATUS_HELPER: helper, MARGIN_STATUS_PIPE: address } : undefined,
 				cwd: folder.uri, isTransient: true, iconPath: new vscode.ThemeIcon('terminal')
 			});
 			this.terminal.show();

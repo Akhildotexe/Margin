@@ -83,10 +83,16 @@ export async function readAccountLimits(credentials, signal, launch = spawn) {
   try {
     signal.throwIfAborted();
     return await new Promise((resolveResult, reject) => {
-      const child = launch(resolve(import.meta.dirname, '../Runtime/codex'), [
+      const windows = process.platform === 'win32';
+      const root = process.env.SystemRoot || 'C:\\Windows';
+      const env = { CODEX_HOME: home, HOME: home, RUST_LOG: 'off', ...(windows ? {
+        USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, TEMP: home, TMP: home, SystemRoot: root,
+        PATH: join(root, 'System32')
+      } : { PATH: '/usr/bin:/bin' }) };
+      const child = launch(resolve(import.meta.dirname, windows ? '../Runtime/codex.exe' : '../Runtime/codex'), [
         'app-server', '--listen', 'stdio://', '-c', 'analytics.enabled=false', '-c', 'check_for_update_on_startup=false',
         '-c', 'cli_auth_credentials_store="file"'
-      ], { cwd: home, env: { CODEX_HOME: home, HOME: home, PATH: '/usr/bin:/bin', RUST_LOG: 'off' }, stdio: ['pipe', 'pipe', 'ignore'] });
+      ], { cwd: home, env, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
       const reader = createInterface({ input: child.stdout, crlfDelay: Infinity });
       let result, finished = false, expired = false;
       const finish = value => {

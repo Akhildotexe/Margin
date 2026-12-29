@@ -498,7 +498,7 @@ export class MarginMcp extends Disposable {
 			displayed++;
 		}
 		const shared = extras.filter(entry => entry.scope === 'shared');
-		if (shared.length) { group(localize('mcp.onMac', "Available on this Mac")); shared.forEach(show); }
+		if (shared.length) { group(localize('mcp.onMac', "Available on this computer")); shared.forEach(show); }
 		return displayed;
 	}
 
