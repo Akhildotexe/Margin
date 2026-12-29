@@ -2,14 +2,15 @@
 
 A coding tutor and editor for Apple Silicon Macs. Start with a small exercise, try a change and get guidance alongside the code.
 
-**Margin 1.0.0 · Electron prototype** &nbsp; [Download for Mac](https://github.com/Akhildotexe/Margin/releases/download/v1.0.0/Margin-1.0.0-arm64.dmg) · [Release notes](https://github.com/Akhildotexe/Margin/releases/tag/v1.0.0) · [All releases](https://github.com/Akhildotexe/Margin/releases)
+**Margin 2.0.0 · Native Swift editor** &nbsp; [Download for Mac](https://github.com/Akhildotexe/Margin/releases/download/v2.0.0/Margin-2.0.0-arm64.dmg) · [Release notes](https://github.com/Akhildotexe/Margin/releases/tag/v2.0.0) · [All releases](https://github.com/Akhildotexe/Margin/releases)
 
-The original Electron editor pairs Python exercises with a local tutor.
+The SwiftUI version moves the editor and tutor into a native Mac app.
 
 ## Version history
 
 | Build | Original date | Download | Source |
 | --- | --- | --- | --- |
+| [2.0.0 · Native Swift editor](https://github.com/Akhildotexe/Margin/releases/tag/v2.0.0) | 2026-09-10 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v2.0.0/Margin-2.0.0-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v2.0.0/Margin-2.0.0-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v2.0.0/source) |
 | [1.0.0 · Electron prototype](https://github.com/Akhildotexe/Margin/releases/tag/v1.0.0) | 2026-09-10 | [DMG](https://github.com/Akhildotexe/Margin/releases/download/v1.0.0/Margin-1.0.0-arm64.dmg) · [SHA-256](https://github.com/Akhildotexe/Margin/releases/download/v1.0.0/Margin-1.0.0-arm64.dmg.sha256) | [Partial](https://github.com/Akhildotexe/Margin/tree/v1.0.0/source) |
 
 Dates refer to local builds and snapshots. The commits document the archival work.
@@ -19,7 +20,7 @@ Dates refer to local builds and snapshots. The commits document the archival wor
 Download the disk image and its matching checksum into the same folder. In Terminal, open that folder and run
 
 ~~~sh
-shasum -a 256 -c Margin-1.0.0-arm64.dmg.sha256
+shasum -a 256 -c Margin-2.0.0-arm64.dmg.sha256
 ~~~
 
 Continue only if the file reports `OK`. Quit any running copy of Margin and back up your current app before replacing it. Open the disk image and drag Margin to Applications.
@@ -30,4 +31,4 @@ The [checksum list](SHA256SUMS) covers the archive through this tag. Disk images
 
 ## Recovered source
 
-Partial source snapshot. The packaged server, Electron entry points and manifest are paired with the preserved renderer, examples and tests. The original build environment is incomplete.
+Partial source snapshot. The preserved Swift package and tests are paired with the runtime harness recovered from this build.
