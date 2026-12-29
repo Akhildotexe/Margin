@@ -20,7 +20,7 @@ export type TypingTip = {
 	more: boolean;
 	example?: never;
 } | {
-	id: 'length' | 'update';
+	id: 'length' | 'update' | 'subtract';
 	name: string;
 	value: string;
 	example?: never;
@@ -87,6 +87,8 @@ export function lineTip(language: string, text: string, nextLine = '', entered =
 			: /^(?:const|let|var)\s+([a-zA-Z_$][\w$]*)\s*=\s*([a-zA-Z_$][\w$]*)\.length;?$/;
 		const count = length.exec(source);
 		if (count) { return { id: 'length', name: count[1], value: count[2] }; }
+		const decrease = /^([a-zA-Z_]\w*)\s*(?:-=|=\s*\1\s*-)\s*(0|[1-9]\d{0,8});?$/.exec(source);
+		if (decrease) { return { id: 'subtract', name: decrease[1], value: decrease[2] }; }
 		const update = /^([a-zA-Z_]\w*)\s*\+=\s*([a-zA-Z_]\w*|\d{1,9});?$/.exec(source);
 		if (update) { return { id: 'update', name: update[1], value: update[2] }; }
 	}
@@ -117,6 +119,61 @@ export function lineTip(language: string, text: string, nextLine = '', entered =
 	const assignment = python ? /^\w+\s*[-+*/%]?=$/ : /^(?:(?:const|let|var)\s+)?[$\w]+(?:\s*:\s*[\w$.[\]]+)?\s*[-+*/%]?=$/;
 	if (assignment.test(code) && (python || !nextLine.trim())) { return { id: 'value' }; }
 	return;
+}
+
+export interface TypingMark {
+	id: string;
+	kind: 'keep' | 'replace' | 'insert';
+	line: number;
+	startColumn: number;
+	endColumn?: number;
+	label?: string;
+}
+
+/** Convert the exact statement recognized by lineTip to Monaco's 1-based, UTF-16 columns. */
+export function teachingMarks(tip: TypingTip, language: string, text: string, line: number, label?: string): TypingMark[] {
+	const masked = text.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, value => 'x'.repeat(value.length));
+	const code = masked.split(language === 'python' ? '#' : '//', 1)[0].trimEnd();
+	const statement = text.slice(0, code.length);
+	const mark = (kind: TypingMark['kind'], start: number, end?: number, caption?: string): TypingMark => ({
+		id: tip.id + ':' + line + ':' + kind, kind, line, startColumn: start + 1, endColumn: end === undefined ? undefined : end + 1, label: caption,
+	});
+	const part = (kind: 'keep' | 'replace', start: number, end: number) => start >= 0 && end > start ? [mark(kind, start, end, label)] : [];
+	switch (tip.id) {
+		case 'compare': {
+			const equals = code.indexOf('=');
+			if (equals < 0) { return []; }
+			const left = code.slice(0, equals).trimEnd();
+			const start = left.search(/\w+$/);
+			const circle = mark('replace', equals, equals + 1, label);
+			return start < 0 ? [circle] : [mark('keep', start, left.length), circle];
+		}
+		case 'print': case 'log': {
+			const pair = code.indexOf('()');
+			return pair < 0 ? [] : [mark('insert', pair + 1, undefined, label)];
+		}
+		case 'colon': case 'initializer': case 'value': case 'iterable': {
+			// Do not place an insertion point in a trailing comment.
+			const gap = tip.id === 'colon' ? 0 : text.slice(code.length).search(/\S|$/);
+			return [mark('insert', code.length + gap, undefined, label)];
+		}
+		case 'loop': case 'keys': {
+			const first = statement.lastIndexOf(tip.collection);
+			return part('keep', first, first + tip.collection.length);
+		}
+		case 'range': {
+			if (tip.step) { return part('keep', statement.indexOf('range('), statement.lastIndexOf(')') + 1); }
+			const zero = /-?0(?=\s*\)\s*:\s*$)/.exec(statement);
+			return zero ? part('replace', zero.index, zero.index + zero[0].length) : [];
+		}
+		case 'length': {
+			const first = statement.indexOf('=', statement.indexOf(tip.name)) + 1;
+			return part('keep', first + statement.slice(first).search(/\S/), statement.replace(/;$/, '').length);
+		}
+		case 'update': case 'subtract':
+			return part('keep', statement.indexOf(tip.id === 'subtract' ? '-' : '+='), statement.replace(/;$/, '').length);
+		case 'indent': return part('keep', code.length - 1, code.length);
+	}
 }
 
 interface Problem {

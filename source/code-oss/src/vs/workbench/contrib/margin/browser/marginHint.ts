@@ -13,7 +13,8 @@ import { ICommandService } from '../../../../platform/commands/common/commands.j
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
 import { localize } from '../../../../nls.js';
 import { MarginNote, MarginTyping, paragraphHeight } from './marginNote.js';
-import { caretRect, editorBounds, lineRect, lineTipPosition, nearbyText } from './marginEditorGeometry.js';
+import { caretRect, editorBounds, lineRect, lineTipPosition, markBoxes, nearbyText } from './marginEditorGeometry.js';
+import { MarginMarks } from './marginMarks.js';
 import { MarginPointer } from './marginPointer.js';
 import { overlaps, placeHint, Point, PopupRect } from './marginPlacement.js';
 
@@ -55,6 +56,8 @@ export class MarginHint extends Disposable {
 	private readonly typed = append(this.code, $('span.margin-example-prefix'));
 	private readonly remaining = append(this.code, $('span'));
 	private readonly note: MarginNote;
+	private readonly marks: MarginMarks;
+	private typing?: MarginTyping;
 	private readonly explanation = append(this.body, $('p.margin-hint-explanation'));
 	private readonly footer = append(this.content, $('.margin-hint-footer'));
 	private readonly why: HTMLButtonElement;
@@ -113,6 +116,13 @@ export class MarginHint extends Disposable {
 		this.code.setAttribute('aria-live', 'off');
 		this.note = this._register(new MarginNote(commands, hover, () => editor.focus(), accessibility));
 		this.body.insertBefore(this.note.root, this.explanation);
+		this.marks = this._register(new MarginMarks(accessibility));
+		const marks: IOverlayWidget = { getId: () => 'margin.guided-marks', getDomNode: () => this.marks.root, getPosition: () => null };
+		this.editor.addOverlayWidget(marks);
+		this._register(toDisposable(() => this.editor.removeOverlayWidget(marks)));
+		this._register(this.editor.onDidChangeModelContent(() => {
+			if (this.typing) { this.typing = undefined; this.marks.clear(true); }
+		}));
 		this.copy = this.button(this.codeHeader, 'margin-hint-icon margin-hint-copy codicon codicon-copy', localize('margin.copy', "Copy code"), () => this.copyCode(), true);
 		this.why = this.button(this.footer, 'margin-hint-button', localize('margin.why', "Why?"), () => this.transition(() => { this.expanded = !this.expanded; this.render(); }));
 		this.more = this.button(this.footer, 'margin-hint-button primary', localize('margin.another', "Another hint"), () => { void this.commands.executeCommand('margin.moreHint'); });
@@ -165,7 +175,7 @@ export class MarginHint extends Disposable {
 		if (this.closing) { return; }
 		const moved = guide.line !== this.line || !!guide.success !== !!this.guide.success;
 		this.guide = guide; this.line = guide.line; this.setPending(false, false);
-		this.matched = 0; this.editing = false; this.note.render(undefined);
+		this.matched = 0; this.editing = false; this.note.render(undefined); this.typing = undefined; this.marks.clear();
 		this.transition(() => { this.expanded = false; this.folded = this.folded && !guide.reveal; this.render(); }, moved);
 	}
 
@@ -186,6 +196,8 @@ export class MarginHint extends Disposable {
 	}
 
 	setTyping(feedback: MarginTyping): void {
+		this.typing = feedback;
+		this.placeMarks();
 		const matched = Number.isInteger(feedback.matched) ? Math.max(0, feedback.matched!) : 0;
 		if (matched !== this.matched) {
 			this.matched = matched;
@@ -261,6 +273,19 @@ export class MarginHint extends Disposable {
 		this.measure(); this.readSize();
 	}
 
+	private placeMarks(snap = false): void {
+		const note = this.typing?.note;
+		if (this.folded || !note?.marks?.length || this.typing?.version !== this.editor.getModel()?.getVersionId()) { this.marks.clear(snap); return; }
+		const bounds = editorBounds(this.editor);
+		const blocked = nearbyText(this.editor, note.line, bounds, 50);
+		const caret = caretRect(this.editor);
+		if (caret) { blocked.push(caret); }
+		if (this.rect) { blocked.push(this.rect); }
+		const tip = this.pointer.position;
+		if (tip) { blocked.push({ ...tip, width: 24, height: 25 }); }
+		this.marks.place(markBoxes(this.editor, note.marks, bounds), snap, 0, bounds, blocked);
+	}
+
 	private renderLocation(): void {
 		const guide = this.guide;
 		this.location.textContent = localize('margin.line', "Line {0}", this.line);
@@ -330,6 +355,7 @@ export class MarginHint extends Disposable {
 			this.animate(this.root, [{ transform: `translate(${before.x - next.x}px, ${before.y - next.y}px)` }, { transform: 'none' }], 340, settle, 0, 'move');
 			this.animate(this.surface, [{ transform: `scale(${before.width / next.width}, ${before.height / next.height})` }, { transform: 'none' }], 340, settle, 0, 'move');
 		}
+		this.placeMarks(snap);
 		this.updateYield();
 	}
 

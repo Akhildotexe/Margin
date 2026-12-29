@@ -33,7 +33,9 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 	private readonly pi: PiClient;
 	private readonly typing = new TypingFeedback(feedback => {
 		if (this.disposed) { return; }
-		workbench('margin.internal.typing', feedback);
+		const note = feedback.note;
+		workbench('margin.internal.typing', note?.marks && !this.config.get('codeMarks', true)
+			? { ...feedback, note: { ...note, marks: undefined } } : feedback);
 		void this.view?.webview.postMessage({ type: 'typing', feedback });
 	});
 	private readonly status: vscode.StatusBarItem;
@@ -91,6 +93,17 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		command('margin.submitSignIn', value => { if (typeof value === 'string' && value) { this.pi.submitLogin(value); } });
 		command('margin.cancelSignIn', () => this.pi.cancelLogin());
 		command('margin.open', () => this.open());
+		// Only an explicitly selected text result becomes a tutor reference. The model receives no tools.
+		command('margin.attachServerResult', (server, tool, text) => {
+			if (typeof server !== 'string' || typeof tool !== 'string' || typeof text !== 'string' || !text || this.references.length >= 6) { return false; }
+			const name = ('MCP · ' + server + ' · ' + tool).slice(0, 180);
+			let label = name;
+			for (let n = 2; this.references.some(r => r.name === label); n++) { label = name + ' (' + n + ')'; }
+			this.references.push({ name: label, text: text.slice(0, 16000) });
+			this.showSettings = false;
+			this.open(); this.refresh();
+			return true;
+		});
 		command('margin.ask', () => this.ask());
 		command('margin.review', () => this.requestGuidance('review'));
 		command('margin.guide', () => this.requestGuidance('guide'));
@@ -126,8 +139,11 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 				}
 			}),
 			vscode.window.onDidChangeTextEditorSelection(event => {
-				if (event.textEditor === this.editor && this.typing.cursorLine !== undefined &&
-					(event.selections.length !== 1 || !event.selections[0].isEmpty || event.selections[0].active.line !== this.typing.cursorLine)) { this.typing.clear(); }
+				const line = this.typing.cursorLine;
+				if (event.textEditor !== this.editor || line === undefined) { return; }
+				const selection = event.selections[0];
+				if (event.selections.length !== 1 || selection.start.line !== line || selection.end.line !== line) { this.typing.clear(); }
+				else if (!selection.isEmpty) { this.typing.selectOnLine(); }
 			}),
 			vscode.workspace.onDidChangeTextDocument(event => {
 				if (event.document !== this.editor?.document || !event.contentChanges.length) { return; }

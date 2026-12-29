@@ -7,6 +7,7 @@
 	"setGoal": "Set Learning Goal", "run": "Run Current File", "tour": "Show Me Around the Workbench", "toggleLive": "Pause or Resume Live Guidance", "settings": "Tutor Settings", "openLab": "Open Original Lab 8-2",
 	"liveDescription": "Show local hints while typing. With a goal or lesson, Margin can also send your active code, selection, goal, diagnostics, attached references, recent conversation and run evidence to Codex through Pi for automatic review.",
 	"typingHintsDescription": "Show tips, nearby language errors and example progress while typing. These hints work locally without a goal or sign-in. Pause live guidance to stop all automatic help.",
+	"codeMarksDescription": "Circle a mistake, underline a useful part of the line or mark where to type. Turning this off keeps the tip itself.",
 	"followCursorDescription": "Let Margin’s pointer follow your mouse and typing inside the active editor. Turn this off to show the pointer only when it has a hint. Reduce Motion also turns off following.",
 	"modelDescription": "Codex subscription model to use through Pi.",
 	"effortDescription": "Reasoning effort for tutor responses.",

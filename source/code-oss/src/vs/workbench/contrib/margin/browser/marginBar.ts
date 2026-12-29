@@ -3,8 +3,9 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { $, addDisposableListener, append, EventType } from '../../../../base/browser/dom.js';
+import { $, addDisposableListener, append, DisposableResizeObserver, EventType } from '../../../../base/browser/dom.js';
 import { mainWindow } from '../../../../base/browser/window.js';
+import { RunOnceScheduler } from '../../../../base/common/async.js';
 import { Disposable, DisposableMap, DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { autorun } from '../../../../base/common/observable.js';
 import { isMacintosh } from '../../../../base/common/platform.js';
@@ -38,6 +39,7 @@ export class MarginBar extends Disposable {
 	private readonly root = $('div.margin-bar');
 	private readonly thumb = $('span.margin-bar-thumb');
 	private readonly tabs = new Map<string, HTMLButtonElement>();
+	private preview?: string;
 	private readonly count = $('span.margin-bar-count');
 	private readonly project = $('span.margin-bar-text');
 	private readonly branchName = $('span.margin-bar-text');
@@ -57,7 +59,7 @@ export class MarginBar extends Disposable {
 		private readonly hover: IHoverService,
 	) {
 		super();
-		this.vitals = this._register(new MarginVitals(commands, hover));
+		this.vitals = this._register(new MarginVitals(layout.mainContainer, commands, hover));
 		const host = layout.getContainer(mainWindow, Parts.TITLEBAR_PART);
 		if (!host) { return; }
 		host.classList.add('margin-has-bar');
@@ -77,6 +79,8 @@ export class MarginBar extends Disposable {
 			this.tabs.set(place.id, tab);
 		}
 
+		this.navigation(nav);
+
 		const search = this.button(this.root, 'margin-bar-search', 'find', localize('margin.bar.search', "Search files, commands and text"), () => this.run('workbench.action.quickOpen'), localize('margin.bar.searchLabel', "Search anything"));
 		append(search, $('kbd')).textContent = isMacintosh ? '⌘P' : 'Ctrl+P';
 
@@ -85,6 +89,8 @@ export class MarginBar extends Disposable {
 		this.branch = this.button(right, 'margin-bar-branch', 'git', localize('margin.bar.branch', "Switch branch"), () => this.run('git.checkout'));
 		append(this.branch, this.branchName);
 		this.terminal = this.button(right, 'margin-bar-toggle', 'terminal', localize('margin.bar.terminal', "Show or hide the terminal"), () => this.run('workbench.action.togglePanel'));
+		const servers = this.button(right, 'margin-bar-mcp', 'mcp', localize('margin.bar.mcp', "MCP marketplace and project servers"), () => this.run('margin.openMcp'), 'MCP');
+		servers.setAttribute('aria-haspopup', 'dialog');
 		this.tutor = this.button(right, 'margin-bar-toggle', 'tutor', localize('margin.bar.tutor', "Show or hide the tutor"), () => this.run('workbench.action.toggleAuxiliaryBar'), localize('margin.bar.tutorLabel', "Tutor"));
 		this.button(right, 'margin-bar-settings', 'settings', localize('margin.bar.settings', "Settings"), () => this.run('workbench.action.openSettings'));
 
@@ -107,12 +113,110 @@ export class MarginBar extends Disposable {
 		this.refresh();
 	}
 
+	/** A press previews a destination. Only release changes the pane, so passing over Git never activates it. */
+	private navigation(nav: HTMLElement): void {
+		const gesture = this._register(new DisposableStore());
+		const observer = this._register(new DisposableResizeObserver('MarginBar', () => this.refresh()));
+		this._register(observer.observe(nav));
+		const hint = $('div.margin-bar-preview', { 'aria-hidden': 'true' });
+		const label = append(hint, $('span'));
+		const reset = () => {
+			gesture.clear();
+			this.preview = undefined;
+			hint.remove();
+			nav.classList.remove('holding');
+			this.refresh();
+		};
+		let suppress = false;
+		this._register(addDisposableListener(nav, 'click', e => {
+			if (suppress && e.detail) {
+				suppress = false;
+				e.preventDefault();
+				e.stopImmediatePropagation();
+			}
+		}, true));
+		const buttons = [...this.tabs.values()];
+		for (const [index, tab] of buttons.entries()) {
+			this._register(observer.observe(tab));
+			this._register(addDisposableListener(tab, 'keydown', e => {
+				const key = e.key;
+				if (e.altKey || e.metaKey || e.ctrlKey || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(key)) { return; }
+				e.preventDefault();
+				e.stopPropagation();
+				const next = key === 'Home' ? 0 : key === 'End' ? buttons.length - 1 : (index + (key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+				buttons[next].focus();
+			}));
+			this._register(addDisposableListener(tab, 'pointerdown', start => {
+				if (!start.isPrimary || start.button !== 0 || start.ctrlKey) { return; }
+				reset();
+				suppress = false;
+				const pointer = start.pointerId;
+				tab.setPointerCapture(pointer);
+				gesture.add(toDisposable(() => {
+					if (tab.hasPointerCapture(pointer)) { tab.releasePointerCapture(pointer); }
+					hint.remove();
+				}));
+				const move = (x: number, y: number) => {
+					if (!suppress) {
+						suppress = true;
+						this.hover.hideHover();
+						nav.classList.add('holding');
+					}
+					const area = nav.getBoundingClientRect();
+					const inside = x >= area.left - 6 && x <= area.right + 6 && y >= area.top - 12 && y <= area.bottom + 12;
+					const selected = inside ? buttons.findIndex(button => x <= button.getBoundingClientRect().right + 1) : -1;
+					const target = inside ? places[selected === -1 ? places.length - 1 : selected] : undefined;
+					this.preview = target?.id;
+					this.refresh();
+					if (!target) { hint.remove(); return; }
+					if (!hint.isConnected) { append(this.layout.mainContainer, hint); }
+					const dest = this.tabs.get(target.id)!.getBoundingClientRect();
+					const bounds = this.layout.mainContainer.getBoundingClientRect();
+					label.textContent = localize('margin.bar.release', "Release for {0}", target.label);
+					hint.style.top = (area.bottom - bounds.top + 9) + 'px';
+					hint.style.left = Math.max(6, Math.min(bounds.width - hint.offsetWidth - 6, dest.left + dest.width / 2 - bounds.left - hint.offsetWidth / 2)) + 'px';
+				};
+				const hold = gesture.add(new RunOnceScheduler(() => move(start.clientX, start.clientY), 170));
+				hold.schedule();
+				// The native title bar can release capture while the pointer is still down.
+				// Listen on the document through release so the last hovered tab still wins.
+				const surface = tab.ownerDocument;
+				const cancel = () => { suppress = true; reset(); };
+				gesture.add(addDisposableListener(surface, 'pointermove', event => {
+					if (event.pointerId !== pointer) { return; }
+					if (!(event.buttons & 1)) { cancel(); return; }
+					if (!suppress && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 5) { return; }
+					hold.cancel();
+					move(event.clientX, event.clientY);
+				}, true));
+				gesture.add(addDisposableListener(surface, 'pointerup', event => {
+					if (event.pointerId !== pointer) { return; }
+					if (suppress || Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) >= 5) { move(event.clientX, event.clientY); }
+					const destination = this.preview;
+					reset();
+					if (destination && destination !== this.active()) { this.open(destination); }
+				}, true));
+				gesture.add(addDisposableListener(surface, 'pointercancel', event => { if (event.pointerId === pointer) { cancel(); } }, true));
+				gesture.add(addDisposableListener(surface, 'pointerdown', cancel, true));
+				// A compatibility mouseleave can arrive before the matching pointerup
+				// when Electron repaints the title bar. Only follow this pointer.
+				gesture.add(addDisposableListener(surface, 'pointerleave', event => {
+					if (event.pointerId === pointer && !tab.hasPointerCapture(pointer)) { cancel(); }
+				}));
+				gesture.add(addDisposableListener(mainWindow, 'blur', cancel));
+				gesture.add(addDisposableListener(mainWindow, 'keydown', event => {
+					if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); }
+				}, true));
+			}));
+		}
+	}
+
 	private button(parent: HTMLElement, name: string, icon: string, title: string, run: () => void, label?: string): HTMLButtonElement {
 		const node = append(parent, $<HTMLButtonElement>(`button.margin-bar-button.${name}`));
 		node.type = 'button';
 		this._register(this.hover.setupDelayedHover(node, { content: title }));
 		node.setAttribute('aria-label', title);
-		append(node, $(`span.margin-icon.margin-icon-${icon}`));
+		append(node, $(icon === 'mcp' ? 'span.codicon.codicon-mcp' : `span.margin-icon.margin-icon-${icon}`));
 		if (label) { append(node, $('span.margin-bar-text')).textContent = label; }
 		this._register(addDisposableListener(node, EventType.CLICK, run));
 		return node;
@@ -151,7 +255,8 @@ export class MarginBar extends Disposable {
 		for (const [id, tab] of this.tabs) {
 			tab.classList.toggle('active', id === active);
 			tab.setAttribute('aria-pressed', String(id === active));
-			if (id === active) { on = tab; }
+			tab.classList.toggle('preview', id === this.preview);
+			if (id === (this.preview ?? active)) { on = tab; }
 		}
 		this.thumb.classList.toggle('shown', !!on);
 		if (on) {

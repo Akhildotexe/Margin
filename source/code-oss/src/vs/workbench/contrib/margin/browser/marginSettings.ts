@@ -56,6 +56,7 @@ const settings: Setting[][] = [
 		{ key: 'margin.live', name: localize('prefs.live', "Live feedback"), hint: localize('prefs.live.hint', "Let the tutor follow your edits and review your work.") },
 		{ key: 'margin.followCursor', name: localize('prefs.cursor', "Follow cursor"), hint: localize('prefs.cursor.hint', "Move the blue pointer with your mouse and typing.") },
 		{ key: 'margin.typingHints', name: localize('prefs.hints', "Typing hints"), hint: localize('prefs.hints.hint', "Show quick local tips while you type.") },
+		{ key: 'margin.codeMarks', name: localize('prefs.codeMarks', "Code marks"), hint: localize('prefs.codeMarks.hint', "Circle mistakes and point to where you can type.") },
 		{ key: 'margin.inlineSuggestions', name: localize('prefs.suggest', "Inline suggestions"), hint: localize('prefs.suggest.hint', "Preview suggested code directly on the line.") },
 	],
 	[
@@ -119,6 +120,10 @@ export class MarginSettings extends Disposable {
 			append(button, $('span')).textContent = label;
 			return button;
 		});
+		const serversTitle = localize('prefs.servers', "MCP servers");
+		const servers = this.button(nav, serversTitle, () => this.open('margin.openMcp'));
+		append(servers, icon('mcp'));
+		append(servers, $('span')).textContent = serversTitle;
 		const advanced = localize('prefs.advanced', "All settings");
 		const all = this.button(aside, advanced, () => {
 			this.section = -1;

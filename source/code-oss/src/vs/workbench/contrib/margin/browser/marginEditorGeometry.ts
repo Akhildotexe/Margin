@@ -64,7 +64,7 @@ export function markBoxes(editor: ICodeEditor, marks: readonly MarginMark[] | un
 		const endColumn = mark.kind === 'insert' ? startColumn : Math.min(Math.max(startColumn, Number.isInteger(mark.endColumn) ? mark.endColumn! : max), max);
 		const start = editor.getScrolledVisiblePosition({ lineNumber: mark.line, column: startColumn });
 		const end = editor.getScrolledVisiblePosition({ lineNumber: mark.line, column: endColumn });
-		if (!start || !end || start.top !== end.top || start.top < bounds.y || start.top + start.height > bounds.y + bounds.height || start.left < bounds.x || end.left > bounds.x + bounds.width) { continue; }
+		if (!start || !end || start.top !== end.top || start.top < 0 || start.top + start.height > bounds.y + bounds.height || start.left < bounds.x || end.left > bounds.x + bounds.width) { continue; }
 		const label = typeof mark.label === 'string' ? mark.label.slice(0, 40) : undefined;
 		boxes.push({ key: typeof mark.id === 'string' ? mark.id : `${mark.kind}:${mark.line}:${startColumn}:${endColumn}`, kind: mark.kind, label, x: start.left, y: start.top, width: end.left - start.left, height: start.height });
 	}

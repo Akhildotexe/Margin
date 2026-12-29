@@ -42,6 +42,8 @@ import { Point } from './marginPlacement.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
+import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
+import { MarginMcp } from './marginMcp.js';
 import { MarginSettings } from './marginSettings.js';
 import { MarginSpotlight } from './marginSpotlight.js';
 import { MarginConnection, MarginWelcome } from './marginWelcome.js';
@@ -130,13 +132,22 @@ class MarginWorkbenchContribution extends Disposable {
 		@ILanguageService languageService: ILanguageService,
 		@IConfigurationService configuration: IConfigurationService,
 		@IWorkspaceTrustManagementService trust: IWorkspaceTrustManagementService,
+		@IInstantiationService factory: IInstantiationService,
 	) {
 		super();
 		const bar = this._register(new MarginBar(layoutService, paneCompositeService, commandService, scmService, workspaceService, hoverService));
-		const syncMeters = () => { bar.vitals.root.style.display = configuration.getValue<boolean>(metersKey) ? '' : 'none'; };
+		const syncMeters = () => { bar.vitals.setVisible(configuration.getValue<boolean>(metersKey)); };
 		syncMeters();
 		this._register(configuration.onDidChangeConfiguration(e => { if (e.affectsConfiguration(metersKey)) { syncMeters(); } }));
 		const settings = this._register(new MutableDisposable<MarginSettings>());
+		const servers = this._register(new MutableDisposable<MarginMcp>());
+		this._register(CommandsRegistry.registerCommand('margin.openMcp', () => {
+			if (!servers.value) {
+				settings.clear();
+				servers.value = factory.createInstance(MarginMcp, () => servers.clear());
+			}
+		}));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.openMcp', title: localize2('margin.mcp', "Margin: MCP Marketplace and Project Servers") } }));
 		this._register(CommandsRegistry.registerCommand('margin.openPreferences', () => {
 			if (!settings.value) {
 				settings.value = new MarginSettings(layoutService.mainContainer, configuration, commandService, workspaceService, trust, () => settings.clear());

@@ -207,14 +207,18 @@ export class MarginPill extends Disposable {
 		if (!width || !height || height > bounds.height) { return false; }
 		const caret = caretRect(this.editor);
 		const anchor = this.ghost ? { ...line, width: bounds.width } : line;
-		const rect = placeHint(bounds, width, height, anchor, nearbyText(this.editor, note.line, bounds, height), caret);
+		const nearby = nearbyText(this.editor, note.line, bounds, height);
+		const rect = placeHint(bounds, width, height, anchor, nearby, caret);
 		if ((caret && overlaps(rect, caret)) || overlaps(rect, anchor)) { return false; }
 		const tip = this.ghost ? pointAtLine(bounds, anchor) : lineTipPosition(this.editor, note.line, bounds, line);
 		let arrival = 0;
 		if (tip) { arrival = this.pointer.move(tip, note.kind === 'tip' ? 'teach' : note.kind, snap); }
 		else { this.pointer.hide(); }
 		this.note.place(rect, tip, snap, arrival);
-		this.marks.place(markBoxes(this.editor, note.marks, bounds), snap, arrival);
+		const blocked = [...nearby, rect];
+		if (tip) { blocked.push({ ...tip, width: 24, height: 25 }); }
+		if (caret) { blocked.push(caret); }
+		this.marks.place(markBoxes(this.editor, note.marks, bounds), snap, arrival, bounds, blocked);
 		return true;
 	}
 }

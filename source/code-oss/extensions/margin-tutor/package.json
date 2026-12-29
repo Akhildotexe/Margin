@@ -186,6 +186,11 @@
 					"default": true,
 					"description": "%typingHintsDescription%"
 				},
+				"margin.codeMarks": {
+					"type": "boolean",
+					"default": true,
+					"description": "%codeMarksDescription%"
+				},
 				"margin.followCursor": {
 					"type": "boolean",
 					"default": true,

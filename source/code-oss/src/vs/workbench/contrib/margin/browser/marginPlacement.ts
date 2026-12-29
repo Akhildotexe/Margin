@@ -65,3 +65,30 @@ export function pointAtLine(bounds: PopupRect, line: PopupRect): Point | undefin
 	const y = Math.max(bounds.y, Math.min(line.y + line.height * .36, bounds.y + bounds.height - 20));
 	return { x, y };
 }
+
+/** A short caption can move below the marked token, or disappear when both sides contain code. */
+export function placeMarkLabel(bounds: PopupRect, mark: PopupRect, width: number, height: number, blocked: readonly PopupRect[]): PopupRect | undefined {
+	if (width > bounds.width) { return; }
+	const right = bounds.x + bounds.width - width;
+	const start = mark.x - 6;
+	const end = mark.x + mark.width + 6 - width;
+	// The dart can extend below the line. Try a slightly lower row and the near edge of
+	// its bubble as well, especially for short first-line expressions such as print().
+	const positions = [start, end, (start + end) / 2];
+	for (const obstacle of blocked) {
+		const before = obstacle.x - width - 6;
+		const after = obstacle.x + obstacle.width + 6;
+		if (before <= mark.x + mark.width && before + width >= mark.x) { positions.push(before); }
+		if (after >= mark.x - width && after <= mark.x + mark.width) { positions.push(after); }
+	}
+	for (const y of [mark.y - height - 5, mark.y + mark.height + 5, mark.y + mark.height + 14]) {
+		if (y < bounds.y || y + height > bounds.y + bounds.height) { continue; }
+		for (const preferred of positions) {
+			const x = Math.max(bounds.x, Math.min(right, preferred));
+			const position = { x, y, width, height };
+			const padded = { x: x - 3, y: y - 1, width: width + 6, height: height + 2 };
+			if (!blocked.some(row => overlaps(padded, row))) { return position; }
+		}
+	}
+	return;
+}

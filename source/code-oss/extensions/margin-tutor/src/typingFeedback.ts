@@ -6,7 +6,7 @@
 import * as vscode from 'vscode';
 import { GuideStep } from './guidance';
 import { matchStep, StepMatch } from './suggest';
-import { conciseProblem, inMultilineText, lineTip, nearestProblem, numericExample, TypingTip } from './typing';
+import { conciseProblem, inMultilineText, lineTip, nearestProblem, numericExample, teachingMarks, TypingMark, TypingTip } from './typing';
 
 interface Note {
 	kind: 'tip' | 'problem' | 'cleared';
@@ -15,6 +15,7 @@ interface Note {
 	detail?: string;
 	example?: string;
 	source?: string;
+	marks?: TypingMark[];
 }
 
 interface Feedback {
@@ -32,6 +33,9 @@ interface Edit {
 	changedAt: number;
 	tip?: TypingTip;
 	match?: StepMatch;
+	correction?: { note: Note; kind: 'colon' | 'compare' | 'number'; indent: number };
+	selecting?: boolean;
+	indent?: number;
 }
 
 /** Compare against the short example only. Avoid re-reading and splitting the whole file on each key. */
@@ -81,6 +85,10 @@ function describe(tip: TypingTip): Pick<Note, 'message' | 'detail'> {
 			message: vscode.l10n.t('{0} stores the length of {1}.', tip.name, tip.value),
 			detail: vscode.l10n.t('Indexes start at zero. For a nonempty list or array, the last index is {0} − 1.', tip.name)
 		};
+		case 'subtract': return {
+			message: vscode.l10n.t('This subtracts {0} from {1}.', tip.value, tip.name),
+			detail: vscode.l10n.t('For numbers, {0} -= {1} works like {0} = {0} - {1}. The result replaces the old value of {0}.', tip.name, tip.value)
+		};
 		case 'update': return {
 			message: vscode.l10n.t('This updates {0} using its previous value and {1}.', tip.name, tip.value),
 			detail: vscode.l10n.t('For numbers, {0} += {1} works like {0} = {0} + {1}. Inside a loop this can build a running total.', tip.name, tip.value)
@@ -104,6 +112,31 @@ function describe(tip: TypingTip): Pick<Note, 'message' | 'detail'> {
 	}
 }
 
+function tipNote(tip: TypingTip, document: vscode.TextDocument, line: number): Note {
+	let label: string | undefined;
+	switch (tip.id) {
+		case 'print': case 'log': case 'iterable': case 'initializer': case 'value': label = vscode.l10n.t('Type here'); break;
+		case 'colon': label = vscode.l10n.t('Add :'); break;
+		case 'compare': label = vscode.l10n.t('Use =='); break;
+		case 'subtract': label = vscode.l10n.t('Takes {0} off', tip.value); break;
+		case 'range': if (!tip.step) { label = vscode.l10n.t('Zero step'); } break;
+	}
+	const marks = teachingMarks(tip, document.languageId, document.lineAt(line).text, line + 1, label);
+	return { kind: 'tip', line: line + 1, ...describe(tip), example: tip.example, marks };
+}
+
+/** Mark only the part a diagnostic actually identifies. */
+function diagnosticMark(problem: vscode.Diagnostic, text: string, numeric: boolean): TypingMark[] {
+	const { start, end } = problem.range;
+	if (start.line !== end.line || text.length > 400) { return []; }
+	const literal = numeric ? /['"][^'"]+['"]/.exec(text) : null;
+	const from = literal?.index ?? start.character;
+	const to = literal ? from + literal[0].length : end.character;
+	if (to <= from || to - from > 40 || to > text.length) { return []; }
+	return [{ id: 'problem:' + start.line + ':' + from, kind: 'replace', line: start.line + 1, startColumn: from + 1, endColumn: to + 1,
+		label: literal ? vscode.l10n.t('Remove quotes') : undefined }];
+}
+
 /** Pair the language service's evidence with a specific next action when the diagnosis is clear. */
 function diagnosticNote(problem: vscode.Diagnostic, document: vscode.TextDocument): Note {
 	const line = problem.range.start.line;
@@ -124,6 +157,7 @@ function diagnosticNote(problem: vscode.Diagnostic, document: vscode.TextDocumen
 	} else if (/expected an indented block|expected indented block/i.test(message)) {
 		note.detail = describe({ id: 'indent' }).detail;
 	}
+	if (line < document.lineCount) { note.marks = diagnosticMark(problem, document.lineAt(line).text, !!note.example); }
 	return note;
 }
 
@@ -163,25 +197,37 @@ export class TypingFeedback implements vscode.Disposable {
 		const next = line + 1 < document.lineCount ? document.lineAt(line + 1).text : '';
 		let tip = match ? undefined : lineTip(document.languageId, text, next, newline && !step);
 		if (tip && inMultilineText(document.languageId, line, n => document.lineAt(n).text)) { tip = undefined; }
-		if (tip?.id === 'length' || tip?.id === 'update') {
+		if (tip?.id === 'length' || tip?.id === 'update' || tip?.id === 'subtract') {
 			// Introduce a concept once per open file. Repeated assignments should stay quiet.
 			const seen = this.explained.get(document) ?? new Set<string>();
 			if (seen.has(tip.id)) { tip = undefined; }
 			else { seen.add(tip.id); this.explained.set(document, seen); }
 		}
 		const previous = this.edit;
-		const edit = this.edit = { document, version: document.version, position, line, changedAt: Date.now(), tip, match };
+		const edit: Edit = this.edit = { document, version: document.version, position, line, changedAt: Date.now(), tip, match, indent: text.length - text.trimStart().length };
 		const lastNote = this.feedback?.note;
 		const sameLine = previous?.document === document && previous.line === line;
-		if (sameLine && lastNote?.example && lastNote.example === text.trim()) {
-			const message = previous.tip?.id === 'compare' ? vscode.l10n.t('Now you’re comparing the values.')
-				: previous.tip?.id === 'colon' ? vscode.l10n.t('Colon added. Indent the next line.') : vscode.l10n.t('That value is now a number.');
-			this.send(edit, { kind: 'cleared', line: line + 1, message });
+		const correction = sameLine ? this.expected(previous) : undefined;
+		if (correction && correction.note.example === text.trim()) {
+			const message = correction.kind === 'compare' ? vscode.l10n.t('Now you’re comparing the values.')
+				: correction.kind === 'colon' ? vscode.l10n.t('Colon added. Indent the next line.') : vscode.l10n.t('That value is now a number.');
+			const changed = correction.note.marks?.find(mark => mark.kind === 'insert' || mark.kind === 'replace');
+			const marks: TypingMark[] = [];
+			if (changed) {
+				const length = correction.kind === 'colon' ? 1 : correction.kind === 'compare' ? 2 : (changed.endColumn ?? 0) - changed.startColumn - 2;
+				const indent = text.length - text.trimStart().length;
+				const startColumn = changed.startColumn + indent - correction.indent;
+				if (length > 0) { marks.push({ id: 'cleared:' + line, kind: 'keep', line: line + 1, startColumn, endColumn: startColumn + length }); }
+			}
+			this.send(edit, { kind: 'cleared', line: line + 1, message, marks });
 			this.timer = setTimeout(() => this.send(edit), 1600);
 			return;
 		}
+		// Replacing a selection can arrive as one edit per character. Preserve a
+		// pending fix only while its text still matches the example on this line.
+		if (!newline && correction?.note.example?.startsWith(text.trimStart())) { edit.correction = correction; }
 		if (tip && (newline || (sameLine && previous.tip?.id === tip.id && lastNote?.kind === 'tip'))) {
-			this.send(edit, { kind: 'tip', line: line + 1, ...describe(tip), example: tip.example });
+			this.send(edit, tipNote(tip, document, line));
 			return;
 		}
 		// Never keep a diagnostic from the previous version on screen. Matching text is immediate.
@@ -192,7 +238,7 @@ export class TypingFeedback implements vscode.Disposable {
 	/** Ignore previously cached problems until the language service publishes for the edited file. */
 	diagnostics(document: vscode.TextDocument): void {
 		const edit = this.edit;
-		if (!edit || edit.document !== document || edit.version !== document.version || this.feedback?.note?.kind === 'cleared') { return; }
+		if (!edit || edit.selecting || edit.document !== document || edit.version !== document.version || this.feedback?.note?.kind === 'cleared') { return; }
 		this.schedule(edit, true);
 	}
 
@@ -202,8 +248,8 @@ export class TypingFeedback implements vscode.Disposable {
 			const { document, position, version, tip, line } = edit;
 			if (edit !== this.edit || document.isClosed || document.version !== version) { return; }
 			const problem = withDiagnostics ? nearestProblem(vscode.languages.getDiagnostics(document.uri), line, position.character) : undefined;
-			if (tip && (!problem || !['print', 'log', 'length', 'update'].includes(tip.id))) {
-				this.send(edit, { kind: 'tip', line: line + 1, ...describe(tip), example: tip.example });
+			if (tip && (!problem || !['print', 'log', 'length', 'update', 'subtract'].includes(tip.id))) {
+				this.send(edit, tipNote(tip, document, line));
 			} else if (problem && !edit.match?.remaining) {
 				this.send(edit, diagnosticNote(problem, document));
 			} else {
@@ -220,6 +266,26 @@ export class TypingFeedback implements vscode.Disposable {
 		if (this.feedback?.version === feedback.version && this.feedback?.matched === matched && this.feedback.note?.message === note?.message) { return; }
 		this.feedback = note || matched ? feedback : undefined;
 		this.publish(feedback);
+	}
+
+	private expected(edit: Edit): Edit['correction'] {
+		if (edit.correction) { return edit.correction; }
+		const note = this.feedback?.note;
+		if (!note?.example) { return; }
+		const kind = edit.tip?.id;
+		return { note, kind: kind === 'colon' || kind === 'compare' ? kind : 'number', indent: edit.indent ?? 0 };
+	}
+
+	/** Hide the note during selection, retaining just the expected fix while typing. */
+	selectOnLine(): void {
+		const edit = this.edit;
+		if (edit?.selecting) { return; }
+		const correction = edit && this.expected(edit);
+		if (!edit || !correction) { this.clear(); return; }
+		clearTimeout(this.timer);
+		edit.selecting = true;
+		edit.correction = correction;
+		this.send(edit);
 	}
 
 	clear(): void {
