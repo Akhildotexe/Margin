@@ -84,5 +84,16 @@ $env:MARGIN_DESKTOP_TEST = "$runtime\MarginDesktop.exe"
 Push-Location "$repo/source"
 Invoke-Program npm.cmd @('ci','--prefix','code-oss/extensions/margin-tutor','--include=dev','--ignore-scripts')
 Invoke-Program node.exe @('--test',"$repo/windows/runtime-test.mjs",'margin/tests/*.test.mjs')
+Invoke-Program node.exe @("$repo/windows/claude-status-test.mjs")
+$env:MARGIN_TEST_APP = $WorkDir
+$res = "$WorkDir\resources\app\extensions\margin-tutor\resources"
+Copy-Tree "$repo/source/margin/harness" "$res\Harness" @('/XD','node_modules')
+New-Item -ItemType Directory "$res\Runtime" | Out-Null
+Invoke-Program curl.exe @('-fsSL','--retry','3','https://registry.npmjs.org/@openai/codex/-/codex-0.149.1-win32-x64.tgz','-o',"$WorkDir/cli.tgz")
+if ([Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes("$WorkDir/cli.tgz"))) -cne 'G3QXGAg7nyyhqOeooAMUekBCeHd8a1QByhKcVAFyzNBaI06t6Ft7nsF+1SzFS0spuIdU4YyMi5YD26ukADBQUQ==') {throw 'Wrong CLI'}
+Invoke-Program tar.exe @('-xf',"$WorkDir/cli.tgz",'-C',$WorkDir)
+Copy-Item "$WorkDir/package/vendor/x86_64-pc-windows-msvc/bin/codex.exe" "$res\Runtime"
+Invoke-Program npm.cmd @('ci','--prefix',"$res\Harness",'--ignore-scripts')
+Invoke-Program node.exe @('margin/tests/codex-usage.mjs')
 Pop-Location
 'passed' | Out-File "$release/verification.txt"
