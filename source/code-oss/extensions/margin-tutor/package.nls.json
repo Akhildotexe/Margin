@@ -8,5 +8,7 @@
 	"liveDescription": "After you pause, offer a small in-editor hint and automatically check changes in guided lessons. Shares active code, selection, goal, diagnostics, and recent Margin run output with Codex through Pi. The tutor never edits or executes code for you.",
 	"modelDescription": "Codex subscription model to use through Pi.",
 	"effortDescription": "Reasoning effort for tutor responses.",
+	"inlineSuggestionsDescription": "Show suggestions as ghost text while you type: the current step's code on its line, otherwise a short continuation toward your goal from a fast Codex model. Press Tab to accept; keep typing to ignore.",
+	"suggestModelDescription": "Codex subscription model used for inline suggestions while typing. A fast model keeps them responsive.",
 	"pauseDescription": "Seconds to wait after typing before offering a hint or checking a guided step. Automatic requests are limited to one every 8 seconds and identical context is not repeatedly sent."
 }

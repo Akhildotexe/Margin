@@ -20,8 +20,8 @@ import { IHoverService } from '../../../../platform/hover/browser/hover.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
 import { registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
-import { SpotlightOverlay } from '../../onboarding/browser/spotlight/spotlightOverlay.js';
-import { findOnboardingTarget } from '../../onboarding/browser/spotlight/onboardingTarget.js';
+import { isVisibleControl, MarginControlGuide } from './marginControlGuide.js';
+import { findOnboardingTarget, ONBOARDING_TARGET_ATTR } from '../../onboarding/browser/spotlight/onboardingTarget.js';
 import { MarginGuidance, MarginHint } from './marginHint.js';
 import { MarginPill, MarginStatus, marginStates } from './marginPill.js';
 import './margin.css';
@@ -30,19 +30,34 @@ interface MarginTarget {
 	action?: string;
 	stepIndex?: number;
 	stepCount?: number;
-	target: 'explorer' | 'search' | 'sourceControl' | 'debug' | 'extensions' | 'terminal' | 'problems' | 'tutor';
+	target: string;
+	label?: string;
 	title?: string;
 	explanation?: string;
 }
 
 const MarginHintFocused = new RawContextKey<boolean>('marginHintFocused', false, localize('margin.hintFocused', "Whether keyboard focus is inside the Margin companion card"));
 
-const targets: Record<MarginTarget['target'], string> = {
+/** Controls that own a stable onboarding marker. */
+const targets: Record<string, string> = {
 	explorer: 'workbench.view.explorer', search: 'workbench.view.search',
 	sourceControl: 'workbench.view.scm', debug: 'workbench.view.debug',
 	extensions: 'workbench.view.extensions', terminal: 'terminal',
-	problems: 'workbench.panel.markers', tutor: 'workbench.view.extension.margin-coach'
+	problems: 'workbench.panel.markers', output: 'workbench.panel.output', debugConsole: 'workbench.panel.repl',
+	tutor: 'workbench.view.extension.margin-coach'
 };
+const panelTargets = new Set(['terminal', 'problems', 'output', 'debugConsole']);
+/** Well-known controls resolved from the live workbench DOM, first visible match wins. */
+const selectors: Record<string, string[]> = {
+	commandCenter: ['.command-center .command-center-quick-pick', '.command-center-center', '.command-center'],
+	quickInput: ['.quick-input-widget .quick-input-box input', '.quick-input-widget'],
+	manage: ['.part.activitybar .action-item[aria-label^="Manage"]', '.action-item[aria-label^="Manage"]'],
+	accounts: ['.part.activitybar .action-item[aria-label^="Accounts"]', '.action-item[aria-label^="Accounts"]'],
+	settingsSearch: ['.settings-editor .suggest-input-container', '.settings-editor .settings-header-widget'],
+	editorTabs: ['.editor-group-container.active .tabs-container', '.tabs-container'],
+	statusBar: ['.part.statusbar'],
+};
+const below = new Set(['commandCenter', 'quickInput', 'editorTabs']);
 
 /** Adds contextual teaching to the real workbench while keeping editor ownership intact. */
 class MarginWorkbenchContribution extends Disposable {
@@ -156,38 +171,83 @@ class MarginWorkbenchContribution extends Disposable {
 		store.add(editor.onDidChangeModel(() => this.attachPill()));
 	}
 
-	/** Uses upstream's spotlight renderer and owner-marked controls, never guessed coordinates. */
+	/** Finds a real control by its visible name or tooltip, preferring exact and small matches. */
+	private findElement(window: Window, request: MarginTarget): HTMLElement | undefined {
+		const root = this.layoutService.getContainer(window);
+		const visible = (element: Element): element is HTMLElement => isVisibleControl(element, window);
+		if (Object.hasOwn(selectors, request.target)) {
+			for (const selector of selectors[request.target]) {
+				// eslint-disable-next-line no-restricted-syntax -- resolving well-known workbench controls for a teaching spotlight
+				const match = Array.from(root.querySelectorAll(selector)).find(visible);
+				if (match) { return match; }
+			}
+			return undefined;
+		}
+		const label = (request.label || '').trim().replace(/\s+/g, ' ').toLowerCase();
+		if (!label) { return undefined; }
+		const describe = (element: HTMLElement) => [element.getAttribute('aria-label'), element.getAttribute('title'), element.getAttribute('placeholder'), element.textContent]
+			.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
+		// eslint-disable-next-line no-restricted-syntax -- the learner asked for a control by name; only visible interactive elements are considered
+		const candidates = Array.from(root.querySelectorAll('button, a, input, select, [role="button"], [role="tab"], [role="option"], [role="treeitem"], [role="menuitem"], [role="checkbox"], [aria-label], .action-label, .monaco-list-row, .setting-item-contents, .statusbar-item, .tab')).filter(visible);
+		let best: { element: HTMLElement; score: number } | undefined;
+		for (const element of candidates) {
+			const text = describe(element);
+			if (!text || text.length > 400 || !text.includes(label)) { continue; }
+			const rect = element.getBoundingClientRect();
+			const score = (text === label ? 0 : text.startsWith(label) ? 1 : 2) * 1_000_000 + rect.width * rect.height;
+			if (!best || score < best.score) { best = { element, score }; }
+		}
+		return best?.element;
+	}
+
+	/** Anchors a non-modal companion to a real control, never guessed coordinates. */
 	private async pointAt(request: MarginTarget): Promise<string> {
 		this.spotlight.clear();
-		if (!request || !Object.hasOwn(targets, request.target)) { return 'unavailable'; }
+		const kind = !request || typeof request.target !== 'string' ? undefined
+			: Object.hasOwn(targets, request.target) ? 'marker' : Object.hasOwn(selectors, request.target) ? 'selector' : request.target === 'ui' && request.label?.trim() ? 'label' : undefined;
+		if (!kind) { return 'unavailable'; }
 		const window = getActiveWindow();
-		const isPanel = request.target === 'terminal' || request.target === 'problems';
-		this.layoutService.setPartHidden(false, isPanel ? Parts.PANEL_PART : request.target === 'tutor' ? Parts.AUXILIARYBAR_PART : Parts.ACTIVITYBAR_PART);
+		const isPanel = panelTargets.has(request.target);
+		if (kind === 'marker') { this.layoutService.setPartHidden(false, isPanel ? Parts.PANEL_PART : request.target === 'tutor' ? Parts.AUXILIARYBAR_PART : Parts.ACTIVITYBAR_PART); }
 		const store = new DisposableStore();
 		this.spotlight.value = store;
 		let cancelled = false;
 		store.add(toDisposable(() => { cancelled = true; }));
-		let target = findOnboardingTarget(window, `margin.${targets[request.target]}`);
-		for (let i = 0; !target && !cancelled && i < 30; i++) {
-			await timeout(50);
-			target = findOnboardingTarget(window, `margin.${targets[request.target]}`);
+		let cached: HTMLElement | undefined;
+		const locate = () => {
+			const stillMatches = cached && (kind === 'marker'
+				? cached.getAttribute(ONBOARDING_TARGET_ATTR) === `margin.${targets[request.target]}`
+				: kind === 'selector' ? selectors[request.target].some(selector => cached!.matches(selector))
+					: [cached.getAttribute('aria-label'), cached.getAttribute('title'), cached.getAttribute('placeholder'), cached.textContent].filter(Boolean).join(' ').replace(/\s+/g, ' ').toLowerCase().includes(request.label!.trim().replace(/\s+/g, ' ').toLowerCase()));
+			if (stillMatches && isVisibleControl(cached, window)) { return cached; }
+			const candidate = kind === 'marker' ? findOnboardingTarget(window, `margin.${targets[request.target]}`) : this.findElement(window, request);
+			cached = isVisibleControl(candidate, window) ? candidate : undefined;
+			return cached;
+		};
+		let target = locate();
+		// Controls opened by the previous step (Settings, the palette) take a moment to appear.
+		for (let i = 0; !target && !cancelled && i < 100; i++) {
+			await timeout(250);
+			if (cancelled) { return 'cancelled'; }
+			target = locate();
 		}
-		if (!target || cancelled) { store.dispose(); return 'unavailable'; }
-		const overlay = store.add(new SpotlightOverlay(this.layoutService.getContainer(window)));
-		store.add(this.layoutService.onDidLayoutContainer(() => overlay.scheduleLayout()));
+		if (cancelled) { return 'cancelled'; }
+		if (!target) { store.dispose(); return 'unavailable'; }
 		return new Promise<string>(resolve => {
 			let settled = false;
 			const finish = (result: string) => { if (!settled) { settled = true; resolve(result); store.dispose(); } };
 			store.add(toDisposable(() => finish('cancelled')));
-			store.add(overlay.onDidClickNext(source => finish(source === 'target' ? 'clicked' : 'acknowledged')));
-			store.add(overlay.onDidSkip(() => finish('cancelled')));
 			const count = Math.max(1, Math.min(6, Number.isInteger(request.stepCount) ? request.stepCount! : 1));
 			const index = Math.max(0, Math.min(count - 1, Number.isInteger(request.stepIndex) ? request.stepIndex! : 0));
-			overlay.show(target, {
+			const typing = target!.tagName === 'INPUT' || target!.tagName === 'TEXTAREA' || request.target === 'quickInput' || request.target === 'settingsSearch';
+			const guide = store.add(new MarginControlGuide(this.layoutService.getContainer(window), locate, {
 				title: request.title?.slice(0, 120) ?? localize('margin.tryControl', "Try This Control"),
-				description: [request.explanation?.slice(0, 1600), request.action?.slice(0, 500), localize('margin.dismissSpotlight', "Press Escape to dismiss this guide.")].filter(Boolean).join(' '),
-				stepIndex: index, stepCount: count, canGoBack: false, isLastStep: index === count - 1
-			}, { allowTargetInteraction: true, advanceOnTargetClick: true, placement: isPanel ? 'above' : 'right' });
+				action: request.action?.slice(0, 500) ?? '',
+				explanation: request.explanation?.slice(0, 1600) ?? '',
+				stepIndex: index, stepCount: count, typing,
+				placement: isPanel || request.target === 'statusBar' ? 'above' : below.has(request.target) ? 'below' : 'right'
+			}, this.accessibilityService, finish));
+			store.add(this.layoutService.onDidLayoutContainer(() => guide.scheduleLayout()));
 		});
 	}
 }

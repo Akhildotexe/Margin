@@ -1,0 +1,113 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* The workbench stays fully interactive. Only these two compact surfaces accept input. */
+.margin-control-guide {
+	position: absolute;
+	inset: 0;
+	z-index: 2540;
+	pointer-events: none;
+}
+
+.margin-control-guide[hidden], .margin-control-guide [hidden] { display: none !important; }
+
+.margin-control-card, .margin-control-resume, .margin-control-recovery {
+	position: absolute;
+	box-sizing: border-box;
+	pointer-events: auto;
+	color: var(--vscode-editorHoverWidget-foreground);
+	background: var(--vscode-editorHoverWidget-background);
+	border: var(--vscode-strokeThickness, 1px) solid var(--vscode-editorHoverWidget-border);
+	box-shadow: 0 8px 24px var(--vscode-widget-shadow);
+	font-family: inherit;
+	font-size: var(--vscode-fontSize-body1, 13px);
+	line-height: 1.5;
+	animation: margin-control-arrive 180ms ease-out;
+}
+
+.margin-control-card {
+	width: 288px;
+	padding: var(--vscode-spacing-size120, 12px);
+	border-radius: var(--vscode-cornerRadius-xLarge, 12px);
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+
+.margin-control-heading, .margin-control-footer {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size80, 8px);
+}
+
+.margin-control-heading { margin-bottom: var(--vscode-spacing-size80, 8px); }
+.margin-control-progress { flex: 1; color: var(--vscode-descriptionForeground); font-size: var(--vscode-fontSize-label2, 11px); }
+.margin-control-title { display: block; font-weight: var(--vscode-fontWeight-semiBold, 600); }
+.margin-control-action { margin: var(--vscode-spacing-size60, 6px) 0 var(--vscode-spacing-size100, 10px); }
+.margin-control-why { margin-bottom: var(--vscode-spacing-size100, 10px); }
+.margin-control-why summary { cursor: pointer; color: var(--vscode-textLink-foreground); width: fit-content; }
+.margin-control-why p { margin: var(--vscode-spacing-size60, 6px) 0; white-space: pre-wrap; }
+.margin-control-instruction { flex: 1; color: var(--vscode-descriptionForeground); font-size: var(--vscode-fontSize-label2, 11px); }
+
+.margin-control-card button, .margin-control-recovery button {
+	border: 0;
+	border-radius: var(--vscode-cornerRadius-small, 4px);
+	padding: var(--vscode-spacing-size40, 4px) var(--vscode-spacing-size60, 6px);
+	background: transparent;
+	color: var(--vscode-textLink-foreground);
+	font-family: inherit;
+	font-size: var(--vscode-fontSize-label2, 11px);
+	cursor: pointer;
+}
+
+.margin-control-card button:hover, .margin-control-recovery button:hover { background: var(--vscode-toolbar-hoverBackground); }
+.margin-control-guide button:focus-visible, .margin-control-why summary:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.margin-control-resume { border-radius: var(--vscode-cornerRadius-circle, 9999px); padding: var(--vscode-spacing-size60, 6px) var(--vscode-spacing-size120, 12px); cursor: pointer; overflow: auto; }
+
+/* A small cursor silhouette and a soft halo identify the control without covering its hit area. */
+.margin-control-pointer {
+	position: absolute;
+	width: 20px;
+	height: 28px;
+	pointer-events: none;
+	transform: translate(-2px, -2px);
+	filter: drop-shadow(0 1px 2px var(--vscode-widget-shadow)) drop-shadow(0 0 8px var(--vscode-focusBorder));
+	animation: margin-control-arrive 180ms ease-out;
+}
+.margin-control-pointer::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: var(--vscode-editorCursor-foreground);
+	clip-path: polygon(0 0, 0 82%, 24% 63%, 43% 100%, 61% 91%, 43% 57%, 77% 54%);
+}
+
+@keyframes margin-control-arrive { from { opacity: 0; } to { opacity: 1; } }
+.margin-control-guide.reduce-motion *, .monaco-workbench.monaco-reduce-motion .margin-control-guide * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .margin-control-guide * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) {
+	.margin-control-card, .margin-control-resume, .margin-control-recovery { box-shadow: none; }
+	.margin-control-pointer { filter: none; }
+}
+.hc-black .margin-control-card, .hc-light .margin-control-card, .hc-black .margin-control-resume, .hc-light .margin-control-resume { border: 2px solid var(--vscode-contrastBorder); box-shadow: none; }
+.hc-black .margin-control-pointer, .hc-light .margin-control-pointer { filter: none; }
+@media (forced-colors: active) {
+	.margin-control-card, .margin-control-resume, .margin-control-recovery { border: 2px solid CanvasText; box-shadow: none; }
+	.margin-control-pointer { filter: none; }
+	.margin-control-pointer::before { background: CanvasText; }
+}
+
+/* A missing control pauses the same step; keep an escape route without a stale pointer. */
+.margin-control-recovery {
+	width: 288px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-radius: var(--vscode-cornerRadius-xLarge, 12px);
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+.margin-control-recovery > span { flex: 1; min-width: 0; }
+.hc-black .margin-control-recovery, .hc-light .margin-control-recovery { border: 2px solid var(--vscode-contrastBorder); box-shadow: none; }

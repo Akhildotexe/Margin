@@ -2,7 +2,7 @@
 	"name": "margin-tutor",
 	"displayName": "%displayName%",
 	"description": "%description%",
-	"version": "3.3.0",
+	"version": "3.3.1",
 	"publisher": "margin",
 	"license": "MIT",
 	"engines": {
@@ -197,6 +197,16 @@
 					"default": "medium",
 					"description": "%effortDescription%"
 				},
+				"margin.inlineSuggestions": {
+					"type": "boolean",
+					"default": true,
+					"description": "%inlineSuggestionsDescription%"
+				},
+				"margin.suggestModel": {
+					"type": "string",
+					"default": "gpt-5.6-sol",
+					"description": "%suggestModelDescription%"
+				},
 				"margin.pauseSeconds": {
 					"type": "number",
 					"default": 4,
@@ -214,7 +224,12 @@
 			"window.commandCenter": true,
 			"editor.minimap.enabled": true,
 			"editor.fontSize": 14,
-			"editor.inlayHints.enabled": "offUnlessPressed",
+			"editor.inlayHints.enabled": "off",
+			"editor.inlineSuggest.enabled": true,
+			"basedpyright.analysis.inlayHints.variableTypes": false,
+			"basedpyright.analysis.inlayHints.callArgumentNames": false,
+			"basedpyright.analysis.inlayHints.functionReturnTypes": false,
+			"basedpyright.analysis.inlayHints.genericTypes": false,
 			"terminal.integrated.fontSize": 13,
 			"chat.disableAIFeatures": true
 		}

@@ -10,7 +10,9 @@ export interface GuideStep {
 	action: string;
 	/** The exact code to type for this step; shown beside the line, never inserted by the tutor. */
 	code: string;
-	target: 'code' | 'explorer' | 'search' | 'sourceControl' | 'debug' | 'extensions' | 'terminal' | 'problems';
+	target: 'code' | 'ui' | 'explorer' | 'search' | 'sourceControl' | 'debug' | 'extensions' | 'terminal' | 'problems' | 'output' | 'debugConsole' | 'manage' | 'accounts' | 'commandCenter' | 'quickInput' | 'settingsSearch' | 'editorTabs' | 'statusBar';
+	/** For target "ui": the control's exact visible name or tooltip. */
+	label?: string;
 	line: number;
 	endLine: number;
 	quote: string;
@@ -18,7 +20,7 @@ export interface GuideStep {
 	hint?: string;
 }
 export interface GuideResult { title: string; steps: GuideStep[]; completed: boolean; reason: string }
-const targetNames = new Set(['code', 'explorer', 'search', 'sourceControl', 'debug', 'extensions', 'terminal', 'problems']);
+const targetNames = new Set(['code', 'ui', 'explorer', 'search', 'sourceControl', 'debug', 'extensions', 'terminal', 'problems', 'output', 'debugConsole', 'manage', 'accounts', 'commandCenter', 'quickInput', 'settingsSearch', 'editorTabs', 'statusBar']);
 
 /** Parses model output as data and clamps every field before it reaches the workbench. */
 export function parseGuidance(text: string): GuideResult {
@@ -33,7 +35,8 @@ export function parseGuidance(text: string): GuideResult {
 			title: string(item.title, 120), explanation: string(item.explanation, 1600), action: string(item.action, 500),
 			code: codeText(item.code), target: item.target as GuideStep['target'], line: Number.isInteger(item.line) ? Number(item.line) : 0,
 			endLine: Number.isInteger(item.endLine) ? Number(item.endLine) : Number(item.line) || 0,
-			quote: string(item.quote, 300), check: item.check === 'run' ? 'run' : item.target !== 'code' ? 'click' : 'edit', hint: string(item.hint, 1000)
+			quote: string(item.quote, 300), check: item.check === 'run' ? 'run' : item.target !== 'code' ? 'click' : 'edit', hint: string(item.hint, 1000),
+			label: string(item.label, 80).trim()
 		};
 	});
 	return { title: string(data.title, 160), steps, completed: data.completed === true, reason: string(data.reason, 1200) };
