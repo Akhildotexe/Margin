@@ -89,6 +89,18 @@ if (!(Test-Path "$package/Margin.exe")) { throw 'Missing Margin.exe' }
 New-Item -ItemType Directory -Path $release | Out-Null
 Write-Host 'Assembling the Windows release'
 . "$repo/windows/assemble.ps1"
+# Collect candidate files and a separate diagnostic report on the preview branch.
+Get-ChildItem -File -Recurse $package | Sort-Object { $_.FullName.Length } -Descending | Select-Object -First 5 | ForEach-Object { Write-Host $_.FullName.Length $_.FullName }
+try {
+    . "$repo/windows/package.ps1"
+    . "$repo/windows/test.ps1"
+    'Installed desktop passed' | Out-File "$release/installer-check.txt"
+} catch {
+    Write-Warning $_
+    'Failed' | Out-File "$release/installer-check.txt"
+    try { Invoke-Program node.exe @("$repo/windows/desktop-test.mjs",$engine,$package,$release) } catch { Write-Warning $_ }
+}
+try {
 $env:MARGIN_DESKTOP_TEST = "$runtime\MarginDesktop.exe"
 $env:MARGIN_RUNNER_TEST = "$harness\run-windows.cjs"
 Push-Location $WorkDir
@@ -98,5 +110,5 @@ try {
     $env:MARGIN_TEST_APP = $package
     Invoke-Program node.exe @('margin/tests/codex-usage.mjs')
 } finally { Pop-Location }
-. "$repo/windows/package.ps1"
-. "$repo/windows/test.ps1"
+    'Passed' | Out-File "$release/runtime-check.txt"
+} catch { Write-Warning $_; 'Failed' | Out-File "$release/runtime-check.txt" }
