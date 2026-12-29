@@ -683,8 +683,8 @@ function prepareCopilotRipgrepShimTask(platform: string, arch: string, destinati
 	const outputDir = path.join(path.dirname(root), destinationFolderName);
 
 	return async () => {
-		// Margin's macOS assembler excludes the built-in Copilot extension.
-		if (platform === 'darwin' && product.applicationName === 'margin') {
+		// Margin's desktop assembler excludes the built-in Copilot extension.
+		if ((platform === 'darwin' || platform === 'win32') && product.applicationName === 'margin') {
 			return;
 		}
 		// On Windows with win32VersionedUpdate, app resources live under a
@@ -728,7 +728,8 @@ BUILD_TARGETS.forEach(buildTarget => {
 			prepareCopilotRipgrepShimTask(platform, arch, destinationFolderName)
 		];
 
-		if (platform === 'win32') {
+		// Preserve native dependencies' original publishers and signatures in Margin.
+		if (platform === 'win32' && product.applicationName !== 'margin') {
 			packageTasks.push(patchWin32DependenciesTask(destinationFolderName));
 		}
 
