@@ -21,6 +21,7 @@ import { IHoverService } from '../../../../platform/hover/browser/hover.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
 import { IMarkerService } from '../../../../platform/markers/common/markers.js';
+import { IWorkspaceTrustManagementService } from '../../../../platform/workspace/common/workspaceTrust.js';
 import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
 import { ILanguageService } from '../../../../editor/common/languages/language.js';
 import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
@@ -128,6 +129,7 @@ class MarginWorkbenchContribution extends Disposable {
 		@IMarkerService markerService: IMarkerService,
 		@ILanguageService languageService: ILanguageService,
 		@IConfigurationService configuration: IConfigurationService,
+		@IWorkspaceTrustManagementService trust: IWorkspaceTrustManagementService,
 	) {
 		super();
 		const bar = this._register(new MarginBar(layoutService, paneCompositeService, commandService, scmService, workspaceService, hoverService));
@@ -137,7 +139,7 @@ class MarginWorkbenchContribution extends Disposable {
 		const settings = this._register(new MutableDisposable<MarginSettings>());
 		this._register(CommandsRegistry.registerCommand('margin.openPreferences', () => {
 			if (!settings.value) {
-				settings.value = new MarginSettings(layoutService.mainContainer, configuration, commandService, () => settings.clear());
+				settings.value = new MarginSettings(layoutService.mainContainer, configuration, commandService, workspaceService, trust, () => settings.clear());
 			}
 		}));
 		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.openPreferences', title: localize2('margin.preferences', "Margin: Open Settings") } }));

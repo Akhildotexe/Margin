@@ -8,6 +8,9 @@ import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { ConfigurationTarget, IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
+import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
+import { IWorkspaceTrustManagementService } from '../../../../platform/workspace/common/workspaceTrust.js';
+import { MarginCatalog } from './marginCatalog.js';
 import './marginSettings.css';
 
 const sections = [
@@ -89,6 +92,8 @@ export class MarginSettings extends Disposable {
 		container: HTMLElement,
 		private readonly config: IConfigurationService,
 		private readonly commands: ICommandService,
+		context: IWorkspaceContextService,
+		trust: IWorkspaceTrustManagementService,
 		private readonly dismiss: () => void,
 	) {
 		super();
@@ -115,11 +120,15 @@ export class MarginSettings extends Disposable {
 			return button;
 		});
 		const advanced = localize('prefs.advanced', "All settings");
-		const all = this.button(aside, advanced, () => this.open('workbench.action.openSettings2', { query: this.search.value.trim() }));
+		const all = this.button(aside, advanced, () => {
+			this.section = -1;
+			this.search.value = '';
+			filter();
+		});
 		all.className = 'margin-settings-all';
 		append(all, icon('settings-gear'));
 		append(all, $('span')).textContent = advanced;
-		append(all, icon('link-external'));
+
 
 		const panel = append(this.dialog, $('div.margin-settings-panel'));
 		const header = append(panel, $('div.margin-settings-header'));
@@ -142,26 +151,28 @@ export class MarginSettings extends Disposable {
 		tutor.className = 'margin-settings-manage';
 		append(tutor, $('span')).textContent = manage;
 		append(tutor, icon('link-external'));
-		const empty = append(body, $('div.margin-settings-empty'));
-		append(empty, icon('search'));
-		append(empty, $('strong')).textContent = localize('prefs.empty', "No matching settings");
-		append(empty, $('span')).textContent = localize('prefs.try', "Try another word or search all settings.");
-		const searchAll = localize('prefs.searchAll', "Search all settings");
-		this.button(empty, searchAll, () => all.click()).textContent = searchAll;
-
+		const aliases = new Map(this.rows.map(row => [row.node.dataset.key!, row.keywords]));
+		const catalog = this._register(new MarginCatalog(config, context, trust, aliases,
+			() => this.open('workbench.action.openSettings2', { query: this.search.value.trim() })));
+		append(panel, catalog.root);
 		const filter = () => {
-			const query = this.search.value.trim().toLowerCase();
-			const terms = query.split(/\s+/);
-			heading.textContent = query ? localize('prefs.results', "Search results") : sections[this.section][1];
-			marker.hidden = !!query;
+			const query = this.search.value.trim();
+			const browsing = this.section === -1 || !!query;
+			heading.textContent = query ? localize('prefs.results', "Search results") : browsing ? advanced : sections[this.section][1];
+			marker.hidden = browsing;
+			all.setAttribute('aria-pressed', String(browsing));
 			nav.style.setProperty('--section', String(this.section));
-			tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(!query && this.section === i)));
-			for (const row of this.rows) {
-				row.node.hidden = query ? !terms.every(term => row.keywords.includes(term)) : row.section !== this.section;
+			tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(!browsing && this.section === i)));
+			body.hidden = browsing;
+			catalog.root.hidden = !browsing;
+			this.notice.textContent = '';
+			if (browsing) {
+				catalog.show(query);
+			} else {
+				for (const row of this.rows) { row.node.hidden = row.section !== this.section; }
+				tutor.hidden = this.section !== 2;
+				body.scrollTop = 0;
 			}
-			tutor.hidden = query ? !terms.every(term => manage.toLowerCase().includes(term)) : this.section !== 2;
-			empty.hidden = !tutor.hidden || this.rows.some(row => !row.node.hidden);
-			body.scrollTop = 0;
 		};
 		filter();
 		this._register(addDisposableListener(this.search, EventType.INPUT, filter));
