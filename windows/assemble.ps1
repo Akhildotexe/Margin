@@ -1,10 +1,10 @@
 # Called by build.ps1 with a freshly compiled Code-OSS tree.
-$app = "$package/resources/app"
-$ext = "$app/extensions"
-$tutor = "$ext/margin-tutor"
-$resources = "$tutor/resources"
-$runtime = "$resources/Runtime"
-$harness = "$resources/Harness"
+$app = "$package\resources\app"
+$ext = "$app\extensions"
+$tutor = "$ext\margin-tutor"
+$resources = "$tutor\resources"
+$runtime = "$resources\Runtime"
+$harness = "$resources\Harness"
 $src = "$engine/extensions/margin-tutor"
 if ((Get-Content "$src/package.json" -Raw | ConvertFrom-Json).version -ne $version) { throw 'Inconsistent release versions' }
 if (Test-Path "$ext/copilot") { Remove-Item -LiteralPath "$ext/copilot" -Recurse -Force }
@@ -24,7 +24,7 @@ Copy-Tree "$WorkDir/margin/harness/node_modules" "$harness/node_modules" @('/XD'
 $framework = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319"
 $speech = Get-ChildItem "$env:WINDIR/Microsoft.NET/assembly/GAC_MSIL/System.Speech/*/System.Speech.dll" | Select-Object -First 1
 if (!$speech) { throw 'System.Speech is required to build text-to-speech.' }
-Invoke-Program "$framework/csc.exe" @('/nologo','/optimize+','/platform:x64',"/out:$runtime/MarginDesktop.exe",'/r:System.Web.dll','/r:System.Management.dll',"/r:$($speech.FullName)","$repo/windows/MarginDesktop.cs")
+Invoke-Program "$framework/csc.exe" @('/nologo','/optimize+','/platform:x64',"/out:$runtime\MarginDesktop.exe",'/r:System.Web.dll','/r:System.Management.dll',"/r:$($speech.FullName)","$repo\windows\MarginDesktop.cs")
 Get-VerifiedFile 'https://open-vsx.org/api/detachhead/basedpyright/1.40.1/file/detachhead.basedpyright-1.40.1.vsix' "$WorkDir/python.vsix" 'd6fb62728d1eda5549e3764461c4295edf27943e7ef0a5b17b6a35abc7f4c995'
 Invoke-Program 7z.exe @('x','-y','-bso0',"$WorkDir/python.vsix","-o$WorkDir/python")
 Copy-Tree "$WorkDir/python/extension" "$ext/basedpyright"

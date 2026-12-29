@@ -4,7 +4,7 @@ if (!(Test-Path $iscc) -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
     Invoke-Program choco.exe @('install','innosetup','--version=6.4.3','--yes','--no-progress','--allow-downgrade')
 }
 if (!(Test-Path $iscc)) { throw 'Install Inno Setup 6.' }
-Invoke-Program $iscc @('/Qp',"/DVersion=$version","/DAppTree=$package","/DOutput=$release","$repo/windows/Margin.iss")
+Invoke-Program $iscc @('/Qp',"/DVersion=$version","/DAppTree=$package","/DOutput=$release","$repo\windows\Margin.iss")
 $installer = Join-Path $release "$prefix-Setup.exe"
 if (!(Test-Path $installer)) { throw 'Missing installer' }
 Push-Location $package

@@ -5,6 +5,10 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Build on Windows x64.' }
 $repo = Split-Path $PSScriptRoot
+if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and !$PSBoundParameters.ContainsKey('WorkDir')) {
+    $WorkDir = Join-Path ([IO.Path]::GetPathRoot($repo)) "mg-$([IO.Path]::GetRandomFileName())"
+}
+$WorkDir = [IO.Path]::GetFullPath($WorkDir)
 $release = Join-Path $repo release
 $engine = Join-Path $WorkDir code-oss
 $pin = '645f29cc3176500b4b5762ba887cf2a7f0ffdf2c'
@@ -73,7 +77,7 @@ try {
     Write-Host 'Installing pinned dependencies'
     Invoke-Program npm.cmd @('ci','--prefix','extensions/margin-tutor','--include=dev','--ignore-scripts')
     Invoke-Program npm.cmd @('ci','--prefix',"$WorkDir/margin/harness",'--ignore-scripts')
-    Invoke-Program npm.cmd @('ci')
+    Invoke-Program npm.cmd @('ci','--foreground-scripts')
     Write-Host 'Type checking Margin'
     Invoke-Program node.exe @('node_modules/@typescript/native/bin/tsc', '-p','extensions/margin-tutor','--noEmit')
     Invoke-Program node.exe @('node_modules/@typescript/native/bin/tsc', '-p','src/tsconfig.json','--noEmit','--skipLibCheck')
@@ -85,12 +89,11 @@ if (!(Test-Path "$package/Margin.exe")) { throw 'Missing Margin.exe' }
 New-Item -ItemType Directory -Path $release | Out-Null
 Write-Host 'Assembling the Windows release'
 . "$repo/windows/assemble.ps1"
-# Preview build for desktop review. Capture test results without publishing downloads.
+$env:MARGIN_DESKTOP_TEST = "$runtime\MarginDesktop.exe"
+$env:MARGIN_RUNNER_TEST = "$harness\run-windows.cjs"
+Push-Location $WorkDir
 try {
-    Invoke-Program node.exe @("$repo/windows/desktop-test.mjs",$engine,$package,$release)
-    'PASS' | Out-File "$release/preview.txt"
-} catch {
-    Write-Warning $_
-    'FAILED' | Out-File "$release/preview.txt"
-}
-try { . "$repo/windows/package.ps1" } catch { Write-Warning $_; "Package failed" | Out-File "$release/package-error.txt" }
+    Invoke-Program node.exe @('--test',"$repo/windows/runtime-test.mjs",'margin/tests/*.test.mjs')
+} finally { Pop-Location }
+. "$repo/windows/package.ps1"
+. "$repo/windows/test.ps1"
