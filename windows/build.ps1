@@ -71,32 +71,9 @@ Invoke-Program npm.cmd @('--version')
 Invoke-Program git.exe @('-c','core.longpaths=true','-c','core.autocrlf=false','clone','--depth','1','--single-branch','--branch','1.137.0','--quiet','https://github.com/microsoft/vscode.git', $engine)
 if ((git.exe -C $engine rev-parse HEAD) -ne $pin) { throw 'Unexpected Code-OSS revision' }
 Copy-Tree "$repo/source" $WorkDir @('/XD', '.git', 'node_modules', 'out', 'dist', '.build', 'artifacts', 'release', '/XF', '.env', '.env.*', '.DS_Store')
-Push-Location $engine
-try {
-    Invoke-Program node.exe @("$repo/windows/prepare.mjs")
-    Write-Host 'Installing pinned dependencies'
-    Invoke-Program npm.cmd @('ci','--prefix','extensions/margin-tutor','--include=dev','--ignore-scripts')
-    Invoke-Program npm.cmd @('ci','--prefix',"$WorkDir/margin/harness",'--ignore-scripts')
-    Invoke-Program npm.cmd @('ci','--foreground-scripts')
-    Write-Host 'Type checking Margin'
-    Invoke-Program node.exe @('node_modules/@typescript/native/bin/tsc', '-p','extensions/margin-tutor','--noEmit')
-    Invoke-Program node.exe @('node_modules/@typescript/native/bin/tsc', '-p','src/tsconfig.json','--noEmit','--skipLibCheck')
-    Write-Host 'Building Windows desktop'
-    Invoke-Program npm.cmd @('run','gulp','--','vscode-win32-x64-min')
-    Invoke-Program node.exe @('extensions/margin-tutor/esbuild.mts')
-} finally { Pop-Location }
-if (!(Test-Path "$package/Margin.exe")) { throw 'Missing Margin.exe' }
+Push-Location "$repo/windows/check"
+Invoke-Program npm.cmd @('ci','--ignore-scripts')
+Invoke-Program node.exe @('start-check.mjs',$engine,$WorkDir)
 New-Item -ItemType Directory -Path $release | Out-Null
-Write-Host 'Assembling the Windows release'
-. "$repo/windows/assemble.ps1"
-$env:MARGIN_DESKTOP_TEST = "$runtime\MarginDesktop.exe"
-$env:MARGIN_RUNNER_TEST = "$harness\run-windows.cjs"
-Push-Location $WorkDir
-try {
-    Invoke-Program node.exe @('--test',"$repo/windows/runtime-test.mjs",'margin/tests/*.test.mjs')
-    Invoke-Program node.exe @("$repo/windows/claude-status-test.mjs")
-    $env:MARGIN_TEST_APP = $package
-    Invoke-Program node.exe @('margin/tests/codex-usage.mjs')
-} finally { Pop-Location }
-. "$repo/windows/package.ps1"
-. "$repo/windows/test.ps1"
+Copy-Item "$WorkDir/*.png" $release
+Pop-Location
