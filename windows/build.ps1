@@ -58,39 +58,24 @@ $env:GOMEMLIMIT = '6GiB'
 Write-Host "Preparing Margin $version for Windows x64"
 Write-Host "Workspace $WorkDir"
 Get-PSDrive -PSProvider FileSystem | Select-Object Name, Free | Format-Table
-Initialize-Compiler
 Get-VerifiedFile 'https://nodejs.org/dist/v24.18.0/node-v24.18.0-win-x64.zip' "$WorkDir/node.zip" '0ae68406b42d7725661da979b1403ec9926da205c6770827f33aac9d8f26e821'
 Invoke-Program tar.exe @('-xf', "$WorkDir/node.zip", '-C', $WorkDir)
 $env:Path = "$nodeDir;$env:Path"
 Invoke-Program node.exe @('--version')
 Invoke-Program npm.cmd @('--version')
-Invoke-Program git.exe @('-c','core.longpaths=true','-c','core.autocrlf=false','clone','--depth','1','--single-branch','--branch','1.137.0','--quiet','https://github.com/microsoft/vscode.git', $engine)
-if ((git.exe -C $engine rev-parse HEAD) -ne $pin) { throw 'Unexpected Code-OSS revision' }
-Copy-Tree "$repo/source" $WorkDir @('/XD', '.git', 'node_modules', 'out', 'dist', '.build', 'artifacts', 'release', '/XF', '.env', '.env.*', '.DS_Store')
-Push-Location $engine
-try {
-    Invoke-Program node.exe @("$repo/windows/prepare.mjs")
-    Write-Host 'Installing pinned dependencies'
-    Invoke-Program npm.cmd @('ci','--prefix','extensions/margin-tutor','--include=dev','--ignore-scripts')
-    Invoke-Program npm.cmd @('ci','--prefix',"$WorkDir/margin/harness",'--ignore-scripts')
-    Invoke-Program npm.cmd @('ci')
-    Write-Host 'Type checking Margin'
-    Invoke-Program node.exe @('node_modules/@typescript/native/bin/tsc', '-p','extensions/margin-tutor','--noEmit')
-    Invoke-Program node.exe @('node_modules/@typescript/native/bin/tsc', '-p','src/tsconfig.json','--noEmit','--skipLibCheck')
-    Write-Host 'Building Windows desktop'
-    Invoke-Program npm.cmd @('run','gulp','--','vscode-win32-x64-min')
-    Invoke-Program node.exe @('extensions/margin-tutor/esbuild.mts')
-} finally { Pop-Location }
-if (!(Test-Path "$package/Margin.exe")) { throw 'Missing Margin.exe' }
-New-Item -ItemType Directory -Path $release | Out-Null
-Write-Host 'Assembling the Windows release'
-. "$repo/windows/assemble.ps1"
-# Preview build for desktop review. Capture test results without publishing downloads.
-try {
-    Invoke-Program node.exe @("$repo/windows/desktop-test.mjs",$engine,$package,$release)
-    'PASS' | Out-File "$release/preview.txt"
-} catch {
-    Write-Warning $_
-    'FAILED' | Out-File "$release/preview.txt"
-}
-try { . "$repo/windows/package.ps1" } catch { Write-Warning $_; "Package failed" | Out-File "$release/package-error.txt" }
+
+$runtime = $WorkDir
+Get-Command 7z.exe
+Write-Host 'Inno present' (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")
+$framework = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319"
+$speech = Get-ChildItem "$env:WINDIR/Microsoft.NET/assembly/GAC_MSIL/System.Speech/*/System.Speech.dll" | Select-Object -First 1
+if (!$speech) { throw 'System.Speech is required to build text-to-speech.' }
+Invoke-Program "$framework/csc.exe" @('/nologo','/optimize+','/platform:x64',"/out:$runtime/MarginDesktop.exe",'/r:System.Web.dll','/r:System.Management.dll',"/r:$($speech.FullName)","$repo/windows/MarginDesktop.cs")
+
+$env:MARGIN_DESKTOP_TEST = "$runtime/MarginDesktop.exe"
+Push-Location "$repo/source"
+Invoke-Program npm.cmd @('ci','--prefix','code-oss/extensions/margin-tutor','--include=dev','--ignore-scripts')
+Invoke-Program node.exe @('--test',"$repo/windows/runtime-test.mjs",'margin/tests/*.test.mjs')
+Pop-Location
+New-Item -ItemType Directory $release | Out-Null
+'passed' | Out-File "$release/verification.txt"
