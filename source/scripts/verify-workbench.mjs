@@ -20,17 +20,18 @@ console.log(`Verified ${Object.keys(product.checksums).length} workbench integri
 const tutor = join(root, 'extensions/margin-tutor');
 const manifest = JSON.parse(readFileSync(join(tutor, 'package.json'), 'utf8'));
 assert.equal(manifest.main, './dist/extension.js', 'Missing Tutor entry point');
+const assets = windows ? '../../../Margo' : 'resources';
 const files = [
   manifest.main, 'media/tutor.html', 'media/tutor.css', 'media/tutor.js',
   ...['bridge.mjs', 'prompts.cjs', 'usage.mjs', 'claude-status.mjs',
-    'node_modules/@earendil-works/pi-coding-agent/dist/index.js'].map(file => 'resources/Harness/' + file)
+    'node_modules/@earendil-works/pi-coding-agent/dist/index.js'].map(file => join(assets, 'Harness', file))
 ];
 for (const file of files) {
   const info = statSync(join(tutor, file));
   assert.ok(info.isFile() && info.size > 0, `Missing or empty Tutor resource: ${file}`);
 }
 for (const client of windows ? ['node.exe', 'codex.exe', 'MarginDesktop.exe'] : ['node', 'codex', 'MarginSignIn']) {
-  const path = join(tutor, 'resources/Runtime', client);
+  const path = join(tutor, assets, 'Runtime', client);
   assert.ok(statSync(path).isFile(), `Missing bundled client: ${client}`);
   accessSync(path, constants.X_OK);
 }

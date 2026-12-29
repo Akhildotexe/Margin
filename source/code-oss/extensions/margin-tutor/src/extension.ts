@@ -86,7 +86,8 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 	private readonly resources: string;
 
 	constructor(private readonly context: vscode.ExtensionContext) {
-		this.resources = join(context.extensionPath, 'resources');
+		// Keep deeply nested provider packages within Windows path limits.
+		this.resources = join(context.extensionPath, process.platform === 'win32' ? '../../../Margo' : 'resources');
 		this.pi = new PiClient(this.resources, join(context.globalStorageUri.fsPath, 'Pi'));
 		this.agents = new AgentManager(this.pi, context);
 		let activeModel = this.agents.tutor.active?.id;

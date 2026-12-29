@@ -13,7 +13,7 @@ const [engine, installation, out] = process.argv.slice(2);
 const { _electron } = createRequire(join(engine,'package.json'))('@playwright/test');
 const root = await mkdtemp(join(tmpdir(), 'margin-ui-'));
 const project = join(root, "River's Studio & Café");
-const runtime = join(installation,'resources/app/extensions/margin-tutor/resources/Runtime');
+const runtime = join(installation,'resources/Margo/Runtime');
 const file = join(project, 'main.py');
 const source = [
   'from pathlib import Path', '', 'def recommend(temperature):',

@@ -2,14 +2,14 @@
 $app = "$package\resources\app"
 $ext = "$app\extensions"
 $tutor = "$ext\margin-tutor"
-$resources = "$tutor\resources"
+$resources = "$package\resources\Margo"
 $runtime = "$resources\Runtime"
 $harness = "$resources\Harness"
 $src = "$engine/extensions/margin-tutor"
 if ((Get-Content "$src/package.json" -Raw | ConvertFrom-Json).version -ne $version) { throw 'Inconsistent release versions' }
 if (Test-Path "$ext/copilot") { Remove-Item -LiteralPath "$ext/copilot" -Recurse -Force }
 if (Test-Path $tutor) { Remove-Item -LiteralPath $tutor -Recurse -Force }
-New-Item -ItemType Directory -Path $runtime, $harness -Force | Out-Null
+New-Item -ItemType Directory -Path $tutor, $runtime, $harness -Force | Out-Null
 Copy-Item "$src/package.json","$src/package.nls.json" $tutor
 Copy-Tree "$src/dist" "$tutor/dist" @('/XF','*.map')
 Copy-Tree "$src/media" "$tutor/media"

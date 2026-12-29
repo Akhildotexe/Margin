@@ -32,7 +32,7 @@ async function memoryUsed(): Promise<number | undefined> {
 /** The busiest graphics device, read from the system registry. Needs no admin rights. */
 async function gpu(extension: string): Promise<number | undefined> {
 	if (process.platform === 'win32') {
-		const value = (await read(join(extension, 'resources/Runtime/MarginDesktop.exe'), ['gpu'])).trim();
+		const value = (await read(join(extension, '../../../Margo/Runtime/MarginDesktop.exe'), ['gpu'])).trim();
 		return value && Number.isFinite(Number(value)) ? Math.min(1, Math.max(0, Number(value) / 100)) : undefined;
 	}
 	if (process.platform !== 'darwin') { return undefined; }

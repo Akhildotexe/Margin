@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { packagedApp } from './packaged-app.mjs';
 
 const windows = process.platform === 'win32';
-const resources = resolve(packagedApp, windows ? 'resources/app/extensions/margin-tutor/resources' : 'Contents/Resources/app/extensions/margin-tutor/resources');
+const resources = resolve(packagedApp, windows ? 'resources/Margo' : 'Contents/Resources/app/extensions/margin-tutor/resources');
 const helper = resolve(resources, windows ? 'Runtime/codex.exe' : 'Runtime/codex');
 const { readCodexUsage } = await import(pathToFileURL(resolve(resources, 'Harness/usage.mjs')).href);
 await access(helper);
