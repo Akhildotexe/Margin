@@ -18,10 +18,37 @@ function inline(parent, value) {
   }
   parent.append(document.createTextNode(value.slice(end)));
 }
+const keywords = 'def|class|return|if|elif|else|for|while|in|not|and|or|is|import|from|as|try|except|finally|with|lambda|pass|break|continue|None|True|False|function|const|let|var|new|async|await|export|default|switch|case|throw|catch|typeof|instanceof|null|undefined|true|false|this|void|int|float|double|char|bool|string|public|private|static|struct|enum|interface|type|extends|implements|func|guard|self|nil|using|namespace|auto|print';
+/** A small colourer for teaching snippets. It marks comments, strings, numbers, keywords and calls and leaves the rest alone. */
+function highlight(parent, code, language) {
+  const hash = /^(py|python|sh|bash|zsh|shell|rb|ruby|ya?ml|toml|r)$/i.test(language) || (!language && !/^\s*#include|\/\/|;\s*$/m.test(code));
+  const comment = hash ? '#.*$' : '\\/\\/.*$|\\/\\*[\\s\\S]*?\\*\\/';
+  const pattern = new RegExp(`(${comment})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|\\b(\\d+(?:\\.\\d+)?)\\b|\\b(${keywords})\\b|\\b([A-Za-z_]\\w*)(?=\\s*\\()`, 'gm');
+  const names = ['tok-c', 'tok-s', 'tok-n', 'tok-k', 'tok-f'];
+  let last = 0;
+  for (const match of code.matchAll(pattern)) {
+    if (match.index > last) parent.append(document.createTextNode(code.slice(last, match.index)));
+    parent.append(element('span', names[match.slice(1).findIndex(group => group !== undefined)], match[0]));
+    last = match.index + match[0].length;
+  }
+  if (last < code.length) parent.append(document.createTextNode(code.slice(last)));
+}
+/** Code in an answer: a rounded card with the language, a copy button and coloured code. */
+function codeBlock(code, language) {
+  const block = element('div', 'code-block'), head = element('div', 'code-head'), copy = element('button', 'code-copy quiet', 'Copy');
+  copy.type = 'button';
+  copy.addEventListener('click', () => { navigator.clipboard.writeText(code).then(() => { copy.textContent = 'Copied'; copy.classList.add('copied'); setTimeout(() => { copy.textContent = 'Copy'; copy.classList.remove('copied'); }, 1400); }, () => { }); });
+  head.append(element('span', 'code-lang', (language || 'code').toLowerCase()), copy);
+  const pre = element('pre'), body = element('code');
+  highlight(body, code, language);
+  pre.append(body); block.append(head, pre);
+  return block;
+}
 function markdown(parent, value) {
-  const parts = value.split(/```[^\n]*\n([\s\S]*?)(?:```|$)/g);
+  const parts = value.split(/```([^\n]*)\n([\s\S]*?)(?:```|$)/g);
   parts.forEach((part, index) => {
-    if (index % 2) { const pre = element('pre'); pre.append(element('code', '', part.trimEnd())); parent.append(pre); return; }
+    if (index % 3 === 1) return;
+    if (index % 3 === 2) { parent.append(codeBlock(part.trimEnd(), parts[index - 1].trim())); return; }
     for (const paragraph of part.trim().split(/\n\s*\n/)) {
       if (!paragraph) continue;
       if (/^(?:[-*]|\d+\.)\s/.test(paragraph)) {
@@ -110,7 +137,7 @@ function render(next) {
       const content = element('div', 'step-content'); content.append(element('div', 'step-title', step.title));
       if (index === lesson.index) {
         content.append(element('p', 'next-action', step.action));
-        if (step.code) content.append(element('pre', 'code', step.code));
+        if (step.code) { const sample = element('pre', 'code'); highlight(sample, step.code, ''); content.append(sample); }
         content.append(element('p', 'muted small', step.explanation));
       }
       row.append(content); return row;

@@ -114,3 +114,36 @@ body.reduce-motion button:active:not(:disabled) { transform: none; }
 .typing-setting { display: flex; align-items: center; gap: 8px; }
 .typing-setting input[type="checkbox"] { width: auto; accent-color: var(--vscode-focusBorder); }
 #review-delay { width: 68px; margin-left: auto; }
+
+/* Margin shell: the tutor shares the companion's round, springy feel. Everything arrives once and settles. */
+body { font-family: ui-rounded, 'SF Pro Rounded', var(--vscode-font-family); }
+button { border-radius: 999px; transition: background-color 130ms ease-out, color 130ms ease-out, transform 110ms cubic-bezier(.22, .9, .32, 1); }
+textarea, input, select, #chat-form { border-radius: 14px; }
+section.card, .notice, .error, #typing-note { border-radius: 16px; }
+.shortcuts, .quick-actions { border-radius: 14px; }
+@keyframes margin-rise { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@keyframes margin-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+header, .ask, main#scroll-area > section, main#scroll-area > details, footer { animation: margin-rise 340ms cubic-bezier(.22, .9, .32, 1) backwards; }
+.ask { animation-delay: 40ms; }
+main#scroll-area > :nth-child(1) { animation-delay: 80ms; }
+main#scroll-area > :nth-child(2) { animation-delay: 130ms; }
+main#scroll-area > :nth-child(3) { animation-delay: 180ms; }
+main#scroll-area > :nth-child(n+4) { animation-delay: 220ms; }
+footer { animation-delay: 240ms; }
+/* Lists that re-render on every update stay still, so nothing flickers while Margin is answering. */
+.notice, .error, #typing-note { animation: margin-pop 260ms cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.shortcut { transition: background-color 130ms ease-out, transform 110ms cubic-bezier(.22, .9, .32, 1); }
+.shortcut:active { transform: scale(.985); }
+.ask:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); transition: box-shadow 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Code in answers: a rounded card with the language, a copy button and coloured code, like a chat code block. */
+.code-block { margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--vscode-textCodeBlock-background); }
+.code-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; font-size: 10.5px; color: var(--vscode-descriptionForeground); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent); }
+.code-lang { font-family: var(--vscode-editor-font-family, monospace); }
+.code-copy { font-size: 10.5px; padding: 2px 8px; }
+.code-copy.copied { color: var(--vscode-testing-iconPassed); }
+.message-body .code-block pre { margin: 0; padding: 10px 12px; border: 0; border-radius: 0; background: transparent; }
+.tok-k { color: #ff7b72; } .tok-s { color: #a5d6ff; } .tok-n { color: #79c0ff; } .tok-f { color: #d2a8ff; } .tok-c { color: #8b949e; font-style: italic; }
+body.vscode-light .tok-k { color: #cf222e; } body.vscode-light .tok-s { color: #0a3069; } body.vscode-light .tok-n { color: #0550ae; } body.vscode-light .tok-f { color: #8250df; } body.vscode-light .tok-c { color: #6e7781; }
+body.vscode-high-contrast .tok-k, body.vscode-high-contrast .tok-s, body.vscode-high-contrast .tok-n, body.vscode-high-contrast .tok-f, body.vscode-high-contrast .tok-c { color: inherit; }

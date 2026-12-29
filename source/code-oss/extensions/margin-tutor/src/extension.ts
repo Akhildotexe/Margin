@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawn, ChildProcess } from 'node:child_process';
 import { PiClient } from './piClient';
+import { startVitals } from './vitals';
 import { GuideStep, anchorStep, parseGuidance, quoteShell } from './guidance';
 import { LiveContext, liveAction, liveDelay, liveKey } from './live';
 import { cleanCompletion } from './suggest';
@@ -81,9 +82,14 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 		this.status.command = 'margin.open'; this.status.show();
 		this.disposables.push(this.pi, this.status, this.log, this.typing, this.pi.onDidChange(() => {
 			if (this.pi.subscription) { this.error = ''; this.lastAutoKey = ''; }
+			workbench('margin.internal.connection', { ready: this.pi.ready, subscription: this.pi.subscription, loggingIn: this.pi.loggingIn, prompt: this.pi.loginPrompt, message: this.pi.message });
 			this.refresh(); this.scheduleReview();
 		}));
 		const command = (id: string, handler: (...args: unknown[]) => unknown) => this.disposables.push(vscode.commands.registerCommand(id, handler));
+		// The welcome screen in the workbench drives the same sign-in as Tutor Settings.
+		command('margin.signIn', () => this.pi.login());
+		command('margin.submitSignIn', value => { if (typeof value === 'string' && value) { this.pi.submitLogin(value); } });
+		command('margin.cancelSignIn', () => this.pi.cancelLogin());
 		command('margin.open', () => this.open());
 		command('margin.ask', () => this.ask());
 		command('margin.review', () => this.requestGuidance('review'));
@@ -684,4 +690,8 @@ class Tutor implements vscode.WebviewViewProvider, vscode.Disposable {
 	dispose(): void { this.disposed = true; clearTimeout(this.saveTimer); this.saveSession(); this.stop(); this.voice?.kill(); for (const disposable of this.disposables) { disposable.dispose(); } }
 }
 
-export function activate(context: vscode.ExtensionContext): void { context.subscriptions.push(new Tutor(context)); }
+export function activate(context: vscode.ExtensionContext): void {
+	context.subscriptions.push(new Tutor(context));
+	// Feeds the top bar's activity meters (UI only; no tutor logic depends on it).
+	context.subscriptions.push(startVitals(vitals => workbench('margin.internal.vitals', vitals)));
+}

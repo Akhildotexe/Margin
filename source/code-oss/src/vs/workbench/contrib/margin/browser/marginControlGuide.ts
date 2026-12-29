@@ -246,6 +246,10 @@ export class MarginControlGuide extends Disposable {
 		const tip = { x: Math.min(bounds.width - 20, x + rect.width / 2), y: Math.min(bounds.height - 20, y + rect.height / 2) };
 		surface.style.transformOrigin = Math.max(0, Math.min(position.width, tip.x - position.x)) + 'px ' + Math.max(0, Math.min(position.height, tip.y - position.y)) + 'px';
 		if (this.folded) { this.pointer.hide(); }
-		else { this.pointer.move(tip, 'teach', false, this.arrivingFrom); this.arrivingFrom = undefined; }
+		else {
+			// The card opens out of the pointer as it lands on the control.
+			const arrival = this.pointer.move(tip, 'teach', false, this.arrivingFrom); this.arrivingFrom = undefined;
+			if (arrival) { this.card.style.animationDelay = Math.max(55, Math.round(arrival - 70)) + 'ms'; }
+		}
 	}
 }

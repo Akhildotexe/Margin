@@ -1,0 +1,198 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { $, addDisposableListener, append, EventType } from '../../../../base/browser/dom.js';
+import { mainWindow } from '../../../../base/browser/window.js';
+import { Disposable, DisposableMap, DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
+import { autorun } from '../../../../base/common/observable.js';
+import { isMacintosh } from '../../../../base/common/platform.js';
+import { localize } from '../../../../nls.js';
+import { ICommandService } from '../../../../platform/commands/common/commands.js';
+import { IHoverService } from '../../../../platform/hover/browser/hover.js';
+import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
+import { ViewContainerLocation } from '../../../common/views.js';
+import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
+import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
+import { markOnboardingTarget } from '../../onboarding/browser/spotlight/onboardingTarget.js';
+import { ISCMRepository, ISCMService } from '../../scm/common/scm.js';
+import { MarginVitals } from './marginVitals.js';
+import './marginIcons.css';
+import './marginBar.css';
+
+/** The places the side pane can show, in the order they sit in the bar. */
+const places = [
+	{ id: 'workbench.view.explorer', icon: 'files', label: localize('margin.bar.files', "Files") },
+	{ id: 'workbench.view.search', icon: 'find', label: localize('margin.bar.find', "Find") },
+	{ id: 'workbench.view.scm', icon: 'git', label: localize('margin.bar.git', "Git") },
+	{ id: 'workbench.view.debug', icon: 'run', label: localize('margin.bar.run', "Run") },
+	{ id: 'workbench.view.extensions', icon: 'blocks', label: localize('margin.bar.extensions', "Extensions") },
+];
+
+/**
+ * Margin's top bar. It stands in for the title, the icon strip and the search box: the
+ * project, the places of the side pane, Spotlight, the branch, and the Terminal and Tutor switches.
+ */
+export class MarginBar extends Disposable {
+	private readonly root = $('div.margin-bar');
+	private readonly thumb = $('span.margin-bar-thumb');
+	private readonly tabs = new Map<string, HTMLButtonElement>();
+	private readonly count = $('span.margin-bar-count');
+	private readonly project = $('span.margin-bar-text');
+	private readonly branchName = $('span.margin-bar-text');
+	private readonly branches = new Map<ISCMRepository, string | undefined>();
+	readonly vitals: MarginVitals;
+	private readonly shown = new Map<ViewContainerLocation, string>();
+	private branch!: HTMLButtonElement;
+	private terminal!: HTMLButtonElement;
+	private tutor!: HTMLButtonElement;
+
+	constructor(
+		private readonly layout: IWorkbenchLayoutService,
+		private readonly panes: IPaneCompositePartService,
+		private readonly commands: ICommandService,
+		private readonly scm: ISCMService,
+		workspace: IWorkspaceContextService,
+		private readonly hover: IHoverService,
+	) {
+		super();
+		this.vitals = this._register(new MarginVitals(commands, hover));
+		const host = layout.getContainer(mainWindow, Parts.TITLEBAR_PART);
+		if (!host) { return; }
+		host.classList.add('margin-has-bar');
+		this.root.setAttribute('role', 'toolbar');
+		this.root.setAttribute('aria-label', localize('margin.bar', "Margin"));
+
+		const left = append(this.root, $('div.margin-bar-side'));
+		const home = this.button(left, 'margin-bar-home', 'dart', localize('margin.bar.project', "Open another project"), () => this.run('workbench.action.openRecent'));
+		append(home, this.project);
+		append(home, $('span.margin-icon.margin-icon-chevron'));
+		const nav = append(left, $('div.margin-bar-nav'));
+		append(nav, this.thumb);
+		for (const place of places) {
+			const tab = this.button(nav, 'margin-bar-tab', place.icon, place.label, () => this.open(place.id), place.label);
+			this._register(markOnboardingTarget(tab, `margin.${place.id}`));
+			if (place.id === 'workbench.view.scm') { append(tab, this.count); }
+			this.tabs.set(place.id, tab);
+		}
+
+		const search = this.button(this.root, 'margin-bar-search', 'find', localize('margin.bar.search', "Search files, commands and text"), () => this.run('workbench.action.quickOpen'), localize('margin.bar.searchLabel', "Search anything"));
+		append(search, $('kbd')).textContent = isMacintosh ? '⌘P' : 'Ctrl+P';
+
+		const right = append(this.root, $('div.margin-bar-side.end'));
+		append(right, this.vitals.root);
+		this.branch = this.button(right, 'margin-bar-branch', 'git', localize('margin.bar.branch', "Switch branch"), () => this.run('git.checkout'));
+		append(this.branch, this.branchName);
+		this.terminal = this.button(right, 'margin-bar-toggle', 'terminal', localize('margin.bar.terminal', "Show or hide the terminal"), () => this.run('workbench.action.togglePanel'));
+		this.tutor = this.button(right, 'margin-bar-toggle', 'tutor', localize('margin.bar.tutor', "Show or hide the tutor"), () => this.run('workbench.action.toggleAuxiliaryBar'), localize('margin.bar.tutorLabel', "Tutor"));
+		this.button(right, 'margin-bar-settings', 'settings', localize('margin.bar.settings', "Settings"), () => this.run('workbench.action.openSettings'));
+
+		append(host, this.root);
+		this._register(toDisposable(() => { this.root.remove(); host.classList.remove('margin-has-bar'); }));
+
+		const name = () => { this.project.textContent = workspace.getWorkspace().folders[0]?.name ?? localize('margin.bar.noProject', "Margin"); };
+		name();
+		this._register(workspace.onDidChangeWorkspaceFolders(name));
+		this._register(panes.onDidPaneCompositeOpen(e => { this.slide(e.viewContainerLocation, e.composite.getId()); this.refresh(); }));
+		this._register(panes.onDidPaneCompositeClose(() => this.refresh()));
+		this._register(layout.onDidChangePartVisibility(() => this.refresh()));
+		this._register(layout.onDidLayoutContainer(() => this.refresh()));
+		// Views that were already open at start count as the place each pane slides away from.
+		for (const location of [ViewContainerLocation.Sidebar, ViewContainerLocation.Panel, ViewContainerLocation.AuxiliaryBar]) {
+			const id = panes.getActivePaneComposite(location)?.getId();
+			if (id) { this.shown.set(location, id); }
+		}
+		this.watch();
+		this.refresh();
+	}
+
+	private button(parent: HTMLElement, name: string, icon: string, title: string, run: () => void, label?: string): HTMLButtonElement {
+		const node = append(parent, $<HTMLButtonElement>(`button.margin-bar-button.${name}`));
+		node.type = 'button';
+		this._register(this.hover.setupDelayedHover(node, { content: title }));
+		node.setAttribute('aria-label', title);
+		append(node, $(`span.margin-icon.margin-icon-${icon}`));
+		if (label) { append(node, $('span.margin-bar-text')).textContent = label; }
+		this._register(addDisposableListener(node, EventType.CLICK, run));
+		return node;
+	}
+
+	private run(command: string): void {
+		this.commands.executeCommand(command).then(undefined, () => undefined);
+	}
+
+	/** Shows a place, or folds the side pane away when that place is already showing. */
+	private open(id: string): void {
+		if (this.active() === id) {
+			this.layout.setPartHidden(true, Parts.SIDEBAR_PART);
+		} else {
+			this.panes.openPaneComposite(id, ViewContainerLocation.Sidebar, true).then(undefined, () => undefined);
+		}
+	}
+
+	private active(): string | undefined {
+		return this.layout.isVisible(Parts.SIDEBAR_PART) ? this.panes.getActivePaneComposite(ViewContainerLocation.Sidebar)?.getId() : undefined;
+	}
+
+	/** Tells a pane which way its new view travels, so it slides in from that side. */
+	private slide(location: ViewContainerLocation, id: string): void {
+		const part = location === ViewContainerLocation.Sidebar ? Parts.SIDEBAR_PART : location === ViewContainerLocation.Panel ? Parts.PANEL_PART : Parts.AUXILIARYBAR_PART;
+		const listed = places.map(place => place.id);
+		const order = location === ViewContainerLocation.Sidebar && listed.includes(id) ? listed : this.panes.getPinnedPaneCompositeIds(location);
+		const from = order.indexOf(this.shown.get(location) ?? ''), to = order.indexOf(id);
+		this.shown.set(location, id);
+		this.layout.getContainer(mainWindow, part)?.style.setProperty('--margin-slide', from < 0 || to < 0 || from === to ? '0 7px' : to > from ? '28px 0' : '-28px 0');
+	}
+
+	private refresh(): void {
+		const active = this.active();
+		let on: HTMLElement | undefined;
+		for (const [id, tab] of this.tabs) {
+			tab.classList.toggle('active', id === active);
+			tab.setAttribute('aria-pressed', String(id === active));
+			if (id === active) { on = tab; }
+		}
+		this.thumb.classList.toggle('shown', !!on);
+		if (on) {
+			this.thumb.style.width = `${on.offsetWidth}px`;
+			this.thumb.style.translate = `${on.offsetLeft}px 0`;
+		}
+		for (const [node, part] of [[this.terminal, Parts.PANEL_PART], [this.tutor, Parts.AUXILIARYBAR_PART]] as const) {
+			const shown = this.layout.isVisible(part);
+			node.classList.toggle('active', shown);
+			node.setAttribute('aria-pressed', String(shown));
+		}
+	}
+
+	/** Keeps the changed-file count and the branch name in step with source control. */
+	private watch(): void {
+		const stores = this._register(new DisposableMap<ISCMRepository, DisposableStore>());
+		const update = () => {
+			let changes = 0;
+			let branch: string | undefined;
+			for (const repository of this.scm.repositories) {
+				for (const group of repository.provider.groups) { changes += group.resources.length; }
+				branch ??= this.branches.get(repository);
+			}
+			this.count.textContent = changes > 99 ? '99+' : String(changes);
+			this.count.classList.toggle('shown', changes > 0);
+			this.branchName.textContent = branch ?? '';
+			this.branch.classList.toggle('shown', !!branch);
+		};
+		const add = (repository: ISCMRepository) => {
+			const store = new DisposableStore();
+			store.add(repository.provider.onDidChangeResources(update));
+			store.add(repository.provider.onDidChangeResourceGroups(update));
+			store.add(autorun(reader => {
+				this.branches.set(repository, repository.provider.historyProvider.read(reader)?.historyItemRef.read(reader)?.name);
+				update();
+			}));
+			stores.set(repository, store);
+		};
+		for (const repository of this.scm.repositories) { add(repository); }
+		this._register(this.scm.onDidAddRepository(add));
+		this._register(this.scm.onDidRemoveRepository(repository => { stores.deleteAndDispose(repository); this.branches.delete(repository); update(); }));
+		update();
+	}
+}

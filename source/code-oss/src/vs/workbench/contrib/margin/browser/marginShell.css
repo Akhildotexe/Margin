@@ -1,0 +1,196 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*
+ * Margin's own shell. Every pane floats as a rounded card on one calm canvas, and the
+ * companion blue is the only accent. Geometry is untouched: panes are clipped, never
+ * resized, so the workbench grid, sashes and editor measurements stay exact.
+ */
+.monaco-workbench {
+	--margin-pane-radius: 12px;
+	--margin-pane-gap: 3px;
+	--margin-control-radius: 8px;
+}
+
+/* Panes: clip each part to an inset rounded card so the canvas shows between them. */
+.monaco-workbench .part.sidebar,
+.monaco-workbench .part.auxiliarybar,
+.monaco-workbench .part.panel,
+.monaco-workbench .part.editor {
+	clip-path: inset(var(--margin-pane-gap) round var(--margin-pane-radius));
+}
+.monaco-workbench .part.editor > .content { background: var(--vscode-editor-background); }
+.monaco-workbench .part.sidebar > .title,
+.monaco-workbench .part.auxiliarybar > .title,
+.monaco-workbench .part.panel > .title { padding-left: 6px; padding-right: 6px; }
+
+/* Title bar: a quiet strip with one search pill. */
+.monaco-workbench .part.titlebar .command-center .command-center-center { border-radius: 999px; }
+.monaco-workbench .part.titlebar .window-title { font-weight: 500; letter-spacing: .1px; }
+
+/* Pane titles read as labels, not shouted section names. */
+.monaco-workbench .part > .title > .title-label h2,
+.monaco-workbench .part > .composite.title > .title-label h2 { text-transform: none; font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
+.monaco-workbench .pane-header h3.title { text-transform: none; font-size: 11.5px; font-weight: 600; letter-spacing: .1px; }
+
+/* Navigation icons: the open view sits in a soft pill instead of beside a bar. */
+.monaco-workbench .part > .header-or-footer .composite-bar .action-item,
+.monaco-workbench .part.panel > .title .composite-bar .action-item,
+.monaco-workbench .activitybar .action-item { border-radius: var(--margin-control-radius); transition: background-color 120ms ease-out; }
+.monaco-workbench .part > .header-or-footer .composite-bar .action-item.checked,
+.monaco-workbench .part.panel > .title .composite-bar .action-item.checked { background-color: color-mix(in srgb, var(--margin-buddy) 24%, transparent); }
+.monaco-workbench .part > .header-or-footer .composite-bar .action-item .active-item-indicator,
+.monaco-workbench .part.panel > .title .composite-bar .action-item .active-item-indicator { display: none; }
+.monaco-workbench .part > .header-or-footer .composite-bar .actions-container { gap: 2px; }
+
+/* Rows: selection and hover are rounded chips inset from the pane edge. */
+.monaco-workbench .part.sidebar .monaco-list .monaco-list-row,
+.monaco-workbench .part.auxiliarybar .monaco-list .monaco-list-row,
+.monaco-workbench .quick-input-widget .monaco-list .monaco-list-row { clip-path: inset(0 6px round 6px); }
+
+/* Tabs: pills on the editor card. The open file is the lit one. */
+.monaco-workbench .part.editor .tabs-container { padding-left: 6px; }
+.monaco-workbench .part.editor .tabs-container > .tab {
+	height: calc(var(--editor-group-tab-height) - 10px);
+	margin: 5px 2px;
+	border-radius: var(--margin-control-radius);
+	border: 0 !important;
+	transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.monaco-workbench .part.editor .tabs-container > .tab .tab-border-top-container,
+.monaco-workbench .part.editor .tabs-container > .tab .tab-border-bottom-container { display: none; }
+.monaco-workbench .part.editor .title .tabs-and-actions-container { background: var(--vscode-editorGroupHeader-tabsBackground); }
+
+/* Panel tabs: plain words, the current one in a pill. */
+.monaco-workbench .part.panel > .title .composite-bar .action-item .action-label { text-transform: none; font-size: 12px; }
+
+/* Status bar: small, even, quiet. */
+.monaco-workbench .part.statusbar { font-size: 11.5px; }
+.monaco-workbench .part.statusbar .statusbar-item > .statusbar-item-label { border-radius: 6px; }
+
+/* Inputs, buttons and floating surfaces share one softer corner. */
+.monaco-workbench .monaco-inputbox, .monaco-workbench .monaco-select-box, .monaco-workbench .monaco-button { border-radius: var(--margin-control-radius); }
+.monaco-workbench .quick-input-widget { border-radius: 14px; overflow: hidden; }
+.monaco-workbench .monaco-editor .monaco-hover, .monaco-workbench .monaco-editor .suggest-widget, .monaco-workbench .context-view .monaco-menu { border-radius: 10px; }
+
+/* Scrollbars: thin rounded thumbs. */
+.monaco-workbench .monaco-scrollable-element > .scrollbar > .slider { border-radius: 999px; }
+
+.hc-black .part, .hc-light .part { clip-path: none !important; }
+
+/* Canvas: one soft glow sits behind everything, and the window chrome is glass over it. */
+.monaco-workbench {
+	--margin-pane-radius: 14px;
+	--margin-pane-gap: 4px;
+	--margin-ease: cubic-bezier(.22, .9, .32, 1);
+	--margin-spring: cubic-bezier(.3, 1.4, .5, 1);
+	background:
+		radial-gradient(1100px 560px at 8% -12%, color-mix(in srgb, var(--margin-buddy) 34%, transparent), transparent 62%),
+		radial-gradient(900px 520px at 104% 112%, color-mix(in srgb, #7a5cff 24%, transparent), transparent 60%),
+		var(--vscode-titleBar-activeBackground) !important;
+}
+.monaco-workbench.vs {
+	background:
+		radial-gradient(1100px 560px at 8% -12%, color-mix(in srgb, var(--margin-buddy) 22%, transparent), transparent 62%),
+		radial-gradient(900px 520px at 104% 112%, color-mix(in srgb, #7a5cff 16%, transparent), transparent 60%),
+		var(--vscode-titleBar-activeBackground) !important;
+}
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.statusbar,
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar > .titlebar-container { background-color: transparent !important; }
+.monaco-workbench .part.statusbar .statusbar-item { background-color: transparent !important; }
+
+/* Type: the rounded system face gives every label the companion's friendliness. Code keeps its monospace. */
+.monaco-workbench.mac { font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, sans-serif; }
+
+/* The search pill is the centre of the title bar. */
+.monaco-workbench .part.titlebar .command-center .command-center-center {
+	height: 26px;
+	background-color: color-mix(in srgb, var(--vscode-editor-background) 70%, transparent) !important;
+	backdrop-filter: blur(14px);
+	transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+/* The open file's tab carries the accent. Close buttons wait for the pointer. */
+.monaco-workbench .part.editor .tabs-container > .tab.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--margin-buddy) 46%, transparent); }
+.monaco-workbench .part.editor .tabs-container > .tab:not(.active):not(:hover):not(.dirty) .tab-actions { opacity: 0; }
+.monaco-workbench .part.editor .tabs-container > .tab .tab-actions { transition: opacity 120ms ease-out; }
+.monaco-workbench .part.editor .tabs-container > .tab.dirty > .tab-actions .action-label:not(:hover)::before { color: var(--margin-buddy-light); }
+
+/* The current line number answers in the accent. */
+.monaco-workbench .monaco-editor .line-numbers.active-line-number { color: var(--margin-buddy-light); font-weight: 600; }
+.monaco-workbench.vs .monaco-editor .line-numbers.active-line-number { color: var(--margin-buddy); }
+
+/* An empty editor shows Margin's own mark, softly lit. */
+.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .letterpress,
+.monaco-workbench.vs-dark .part.editor > .content .editor-group-container .editor-group-watermark .letterpress {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='4' y1='3' x2='15' y2='19'%3E%3Cstop offset='0' stop-color='%2374abff'/%3E%3Cstop offset='1' stop-color='%232f6df6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3.6 3.6 20.2 10.1 12.5 12.5 10.1 20.2Z' fill='url(%23g)' stroke='url(%23g)' stroke-width='3.2' stroke-linejoin='round'/%3E%3C/svg%3E");
+	background-size: 96px 96px;
+	background-position: center;
+	filter: drop-shadow(0 0 26px color-mix(in srgb, var(--margin-buddy) 70%, transparent));
+	opacity: .9;
+}
+
+/* Motion. Things arrive from where they belong, settle once, and never loop. */
+@keyframes margin-slide { from { opacity: 0; translate: var(--margin-slide, 0 7px); } to { opacity: 1; translate: 0 0; } }
+@keyframes margin-rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes margin-drop { from { opacity: 0; transform: translateY(-12px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes margin-pop { from { opacity: 0; transform: scale(.93); } to { opacity: 1; transform: none; } }
+@keyframes margin-tab-in { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes margin-float { from { opacity: 0; transform: translateY(10px) scale(.9); } to { opacity: .9; transform: none; } }
+
+/* Switching views: the new one slides in from the side it sits on in the bar, or rises when there is no direction. */
+.monaco-workbench:not(.monaco-reduce-motion) .part.sidebar > .content > .composite,
+.monaco-workbench:not(.monaco-reduce-motion) .part.auxiliarybar > .content > .composite,
+.monaco-workbench:not(.monaco-reduce-motion) .part.panel > .content > .composite { animation: margin-slide 300ms var(--margin-ease) backwards; }
+/* A new tab pops in beside its neighbours. */
+.monaco-workbench:not(.monaco-reduce-motion) .part.editor .tabs-container > .tab { animation: margin-tab-in 220ms var(--margin-spring) backwards; }
+/* The palette drops from the search pill. Menus, suggestions and hovers open from their corner. */
+.monaco-workbench:not(.monaco-reduce-motion) .quick-input-widget { animation: margin-drop 240ms var(--margin-ease) backwards; }
+.monaco-workbench:not(.monaco-reduce-motion) .context-view .monaco-menu-container,
+.monaco-workbench:not(.monaco-reduce-motion) .monaco-editor .suggest-widget.visible,
+.monaco-workbench:not(.monaco-reduce-motion) .monaco-editor .monaco-hover:not(.hidden),
+.monaco-workbench:not(.monaco-reduce-motion) .monaco-editor .parameter-hints-widget.visible { animation: margin-pop 160ms var(--margin-spring) backwards; transform-origin: top left; }
+.monaco-workbench:not(.monaco-reduce-motion) .monaco-dialog-box { animation: margin-pop 260ms var(--margin-spring) backwards; }
+.monaco-workbench:not(.monaco-reduce-motion) .notifications-toasts .notification-toast-container { animation: margin-rise 280ms var(--margin-spring) backwards; }
+.monaco-workbench:not(.monaco-reduce-motion) .editor-group-watermark .letterpress { animation: margin-float 520ms var(--margin-spring) backwards; }
+.monaco-workbench:not(.monaco-reduce-motion) .margin-pill { animation: margin-drop 320ms var(--margin-spring) backwards; }
+/* Controls give a little under the pointer. Folders turn their arrow instead of swapping it. */
+.monaco-workbench:not(.monaco-reduce-motion) .monaco-button,
+.monaco-workbench:not(.monaco-reduce-motion) .part .action-item > .action-label,
+.monaco-workbench:not(.monaco-reduce-motion) .part.statusbar .statusbar-item > .statusbar-item-label { transition: background-color 130ms ease-out, color 130ms ease-out, transform 110ms var(--margin-ease); }
+.monaco-workbench:not(.monaco-reduce-motion) .monaco-button:active { transform: scale(.97); }
+.monaco-workbench:not(.monaco-reduce-motion) .part .action-item:active > .action-label { transform: scale(.9); }
+.monaco-workbench:not(.monaco-reduce-motion) .monaco-tl-twistie::before,
+.monaco-workbench:not(.monaco-reduce-motion) .pane-header > .codicon:first-child { transition: transform 160ms var(--margin-ease); }
+
+/* Spotlight: search opens in the middle of the window, large and quiet, over a dimmed workbench. */
+.monaco-workbench .quick-input-widget {
+	top: 17vh !important; left: 50% !important; translate: -50% 0; width: min(660px, calc(100vw - 80px)) !important;
+	padding: 6px 0 8px; border-radius: 22px !important;
+	background-color: color-mix(in srgb, var(--vscode-quickInput-background) 84%, transparent) !important;
+	backdrop-filter: blur(30px) saturate(1.5);
+	border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent) !important;
+	box-shadow: 0 30px 90px rgba(0, 0, 0, .45), 0 0 0 100vmax rgba(4, 8, 18, .26) !important;
+}
+.monaco-workbench .quick-input-widget .quick-input-header { padding: 8px 14px 6px; }
+.monaco-workbench .quick-input-widget .quick-input-filter .quick-input-box { position: relative; }
+.monaco-workbench .quick-input-widget .quick-input-filter .quick-input-box::before { content: '\ea6d'; position: absolute; left: 4px; top: 0; z-index: 1; font: 18px/40px codicon; color: var(--vscode-descriptionForeground); pointer-events: none; }
+.monaco-workbench .quick-input-widget .quick-input-filter .monaco-inputbox { height: 40px; padding-left: 28px; background: transparent !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; }
+.monaco-workbench .quick-input-widget .quick-input-filter .monaco-inputbox input { height: 40px; font-size: 18px; line-height: 40px; }
+.monaco-workbench .quick-input-widget .quick-input-list .monaco-list-row { border-radius: 10px; }
+.margin-spotlight-modes { display: flex; gap: 6px; padding: 0 16px 8px; }
+.margin-spotlight-modes > button { padding: 3px 11px; border: 0; border-radius: 999px; font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; color: var(--vscode-descriptionForeground); background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent); transition: background-color 140ms ease-out, color 140ms ease-out, transform 110ms var(--margin-ease); }
+.margin-spotlight-modes > button:hover { color: var(--vscode-foreground); background: color-mix(in srgb, var(--vscode-foreground) 13%, transparent); }
+.margin-spotlight-modes > button:active { transform: scale(.94); }
+.margin-spotlight-modes > button.active { color: var(--margin-buddy-ink); background: linear-gradient(135deg, var(--margin-buddy-light), var(--margin-buddy)); }
+.monaco-workbench.hc-black .quick-input-widget, .monaco-workbench.hc-light .quick-input-widget { backdrop-filter: none; background-color: var(--vscode-quickInput-background) !important; box-shadow: none !important; border-color: var(--vscode-contrastBorder) !important; }
+
+/* Resizing: the gap between two panes lights up as a rounded grip when it can be dragged. */
+.monaco-workbench .monaco-sash::before { border-radius: 999px; transition: background-color 160ms ease-out; }
+.monaco-workbench .monaco-sash.vertical::before { top: 14px; height: calc(100% - 28px); }
+.monaco-workbench .monaco-sash.horizontal::before { left: 14px; width: calc(100% - 28px); }
+.monaco-workbench .monaco-sash.hover::before, .monaco-workbench .monaco-sash.active::before { background: var(--margin-buddy); }

@@ -15,7 +15,8 @@ import { IAccessibilityService } from '../../../../platform/accessibility/common
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
 import { localize } from '../../../../nls.js';
-import { caretRect, editorBounds, lineRect, lineTipPosition, nearbyText } from './marginEditorGeometry.js';
+import { caretRect, editorBounds, lineRect, lineTipPosition, markBoxes, nearbyText } from './marginEditorGeometry.js';
+import { MarginMarks } from './marginMarks.js';
 import { MarginNote, MarginTyping } from './marginNote.js';
 import { overlaps, placeHint, Point, pointAtLine } from './marginPlacement.js';
 import { MarginPointer } from './marginPointer.js';
@@ -32,7 +33,9 @@ export class MarginPill extends Disposable {
 	private readonly key = append(this.root, $('kbd.margin-key'));
 	private readonly note: MarginNote;
 	private readonly pointer: MarginPointer;
-	private readonly idle = this._register(new RunOnceScheduler(() => this.pointer.hide(true), 1550));
+	private readonly marks: MarginMarks;
+	/** The buddy stays beside the learner. After a quiet moment it dims instead of leaving. */
+	private readonly idle = this._register(new RunOnceScheduler(() => this.pointer.rest(), 1800));
 	private feedback?: MarginTyping;
 	private status: MarginStatus = { state: 'idle' };
 	private hidden = false;
@@ -53,6 +56,8 @@ export class MarginPill extends Disposable {
 		this._register(addDisposableListener(this.root, EventType.CLICK, () => { void commands.executeCommand(this.status.state === 'offline' ? 'margin.settings' : 'margin.ask'); }));
 		this.note = this._register(new MarginNote(commands, hover, () => editor.focus(), accessibility, () => { this.size = undefined; this.layout(); }));
 		this.pointer = this._register(new MarginPointer(accessibility));
+		this.marks = this._register(new MarginMarks(accessibility));
+		this.widget('margin.typing-marks', this.marks.root);
 		this.widget('margin.typing-note', this.note.root);
 		this.widget('margin.typing-pointer', this.pointer.root);
 		this.widget('margin.companion-pill', this.root);
@@ -92,7 +97,8 @@ export class MarginPill extends Disposable {
 			const { x, y } = event.relativePos;
 			const bounds = editorBounds(editor);
 			if (x < bounds.x || x > bounds.x + bounds.width || y < bounds.y || y > bounds.y + bounds.height) { this.pointer.hide(true); return; }
-			this.follow({ x: x + 38 < bounds.x + bounds.width ? x + 16 : x - 29, y: y + 34 < bounds.y + bounds.height ? y + 14 : y - 26 });
+			// Below and to the right of the mouse, clear of the text cursor. Flip near an edge.
+			this.follow({ x: x + 46 < bounds.x + bounds.width ? x + 18 : x - 34, y: y + 42 < bounds.y + bounds.height ? y + 16 : y - 32 });
 		}));
 		this._register(editor.onMouseLeave(() => { if (!this.feedback) { this.pointer.hide(true); } }));
 		this.render(); this.layout();
@@ -127,6 +133,7 @@ export class MarginPill extends Disposable {
 	setStatus(status: MarginStatus): void {
 		this.status = status;
 		if (!this.feedback && !this.canFollow()) { this.pointer.hide(); }
+		this.pointer.setBusy(status.state === 'thinking');
 		this.render(); this.layout();
 	}
 
@@ -145,7 +152,9 @@ export class MarginPill extends Disposable {
 			const original = this.editor.getModel()?.getLineContent(feedback.note.line).trim();
 			this.note.render(feedback.note, original);
 		} else {
-			this.note.hide(true); this.pointer.hide(true);
+			// The explanation tucks away and the buddy goes back to keeping the learner company.
+			this.note.hide(true);
+			if (this.canFollow()) { this.followLine(); } else { this.pointer.hide(true); }
 		}
 		this.layout();
 	}
@@ -170,6 +179,7 @@ export class MarginPill extends Disposable {
 		const info = this.editor.getLayoutInfo();
 		const cramped = info.width - info.contentLeft < 380 || info.height < 120;
 		const showingNote = !this.hidden && this.feedback && this.layoutNote(snap);
+		if (!showingNote) { this.marks.clear(snap || !!this.feedback); }
 		if (!showingNote && this.feedback) { this.note.root.hidden = true; this.pointer.hide(); }
 		this.root.classList.toggle('hidden', !!(this.hidden || cramped || showingNote));
 		if (this.hidden || cramped || showingNote) { return; }
@@ -200,9 +210,11 @@ export class MarginPill extends Disposable {
 		const rect = placeHint(bounds, width, height, anchor, nearbyText(this.editor, note.line, bounds, height), caret);
 		if ((caret && overlaps(rect, caret)) || overlaps(rect, anchor)) { return false; }
 		const tip = this.ghost ? pointAtLine(bounds, anchor) : lineTipPosition(this.editor, note.line, bounds, line);
-		if (tip) { this.pointer.move(tip, note.kind === 'tip' ? 'teach' : note.kind, snap); }
+		let arrival = 0;
+		if (tip) { arrival = this.pointer.move(tip, note.kind === 'tip' ? 'teach' : note.kind, snap); }
 		else { this.pointer.hide(); }
-		this.note.place(rect, tip, snap);
+		this.note.place(rect, tip, snap, arrival);
+		this.marks.place(markBoxes(this.editor, note.marks, bounds), snap, arrival);
 		return true;
 	}
 }

@@ -3,45 +3,81 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/* Source anchor: a rounded outline marks the target line, the way a guide circles a control. */
-.monaco-editor .margin-teaching-line { border-radius: 6px; background: color-mix(in srgb, var(--vscode-textLink-foreground) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vscode-textLink-foreground) 42%, transparent); }
-.monaco-editor .margin-teaching-gutter { border-left: 2px solid var(--vscode-textLink-foreground); border-radius: 2px; margin-left: 3px; }
+/* The companion keeps its own colours in every theme, the way a character keeps its face. */
+.monaco-workbench {
+	--margin-buddy: #2f6df6;
+	--margin-buddy-light: #74abff;
+	--margin-buddy-ink: #ffffff;
+	--margin-problem: #f6b13c;
+	--margin-problem-light: #ffd685;
+	--margin-problem-ink: #2c1b00;
+	--margin-cleared: #35c98a;
+	--margin-cleared-light: #86ecbd;
+	--margin-cleared-ink: #052c18;
+}
 
-/* The dart is decorative. All mouse and text input still belongs to the editor. */
+/* Source anchor: a rounded outline marks the target line, the way a guide circles a control. */
+.monaco-editor .margin-teaching-line { border-radius: 6px; background: color-mix(in srgb, var(--margin-buddy) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--margin-buddy) 50%, transparent); }
+.monaco-editor .margin-teaching-gutter { border-left: 2px solid var(--margin-buddy); border-radius: 2px; margin-left: 3px; }
+
+/* The buddy is decorative. All mouse and text input still belongs to the editor. */
 .margin-pointer {
+	--margin-pointer-color: var(--margin-buddy);
+	--margin-pointer-light: var(--margin-buddy-light);
 	position: absolute;
 	left: 0;
 	top: 0;
 	z-index: 21;
-	width: 21px;
-	height: 21px;
+	width: 24px;
+	height: 24px;
 	pointer-events: none;
-	color: var(--vscode-textLink-foreground);
+	transition: opacity 420ms ease-out;
 }
 .margin-pointer[hidden] { display: none !important; }
-.margin-pointer[data-mode="follow"] { opacity: .8; }
-.margin-pointer[data-mode="problem"] { color: var(--vscode-editorWarning-foreground); }
-.margin-pointer[data-mode="cleared"] { color: var(--vscode-testing-iconPassed); }
-.margin-pointer-mark { transform-origin: 2px 2px; }
-.margin-pointer-mark svg {
-	width: 21px;
-	height: 21px;
+.margin-pointer.resting { opacity: .42; }
+.margin-pointer[data-mode="problem"] { --margin-pointer-color: var(--margin-problem); --margin-pointer-light: var(--margin-problem-light); }
+.margin-pointer[data-mode="cleared"] { --margin-pointer-color: var(--margin-cleared); --margin-pointer-light: var(--margin-cleared-light); }
+/* Everything turns and grows around the tip, so the tip is always exactly where it points. */
+.margin-pointer-mark, .margin-pointer-body { position: absolute; inset: 0; transform-origin: 2px 2px; }
+.margin-pointer-body { will-change: transform; transition: opacity 160ms ease-out; }
+.margin-pointer-body svg {
+	width: 24px;
+	height: 24px;
 	display: block;
-	filter: drop-shadow(0 1px 2px var(--vscode-widget-shadow)) drop-shadow(0 0 5px color-mix(in srgb, currentColor 35%, transparent));
+	overflow: visible;
+	filter: drop-shadow(0 0 5px color-mix(in srgb, var(--margin-pointer-color) 80%, transparent)) drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35));
 }
-.margin-pointer[data-mode="follow"] .margin-pointer-mark svg { width: 16px; height: 16px; }
-.margin-pointer path { fill: currentColor; stroke: var(--vscode-editor-background); stroke-width: 1.3; stroke-linejoin: round; }
+.margin-pointer path { stroke-width: 3.2; stroke-linejoin: round; }
+.margin-pointer-stop-light { stop-color: var(--margin-pointer-light); transition: stop-color 200ms ease-out; }
+.margin-pointer-stop-deep { stop-color: var(--margin-pointer-color); transition: stop-color 200ms ease-out; }
 .margin-pointer-ring {
 	position: absolute;
-	left: -9px;
-	top: -9px;
-	width: 22px;
-	height: 22px;
+	left: -10px;
+	top: -10px;
+	width: 24px;
+	height: 24px;
 	box-sizing: border-box;
 	border-radius: 50%;
-	border: 1.5px solid currentColor;
+	border: 2px solid var(--margin-pointer-color);
 	opacity: 0;
 }
+/* A review in flight: the dart gives way to a small spinner in the same place. */
+.margin-pointer-busy {
+	position: absolute;
+	left: 4px;
+	top: 4px;
+	width: 15px;
+	height: 15px;
+	box-sizing: border-box;
+	border-radius: 50%;
+	border: 2.5px solid color-mix(in srgb, var(--margin-pointer-color) 28%, transparent);
+	border-top-color: var(--margin-pointer-color);
+	filter: drop-shadow(0 0 4px color-mix(in srgb, var(--margin-pointer-color) 70%, transparent));
+	opacity: 0;
+	transition: opacity 160ms ease-out;
+}
+.margin-pointer.busy .margin-pointer-body { opacity: 0; }
+.margin-pointer.busy .margin-pointer-busy { opacity: 1; animation: margin-spin 800ms linear infinite; }
 
 /* Card */
 .margin-hint {
@@ -132,28 +168,37 @@
 @media (prefers-reduced-motion: reduce) { .margin-hint *, .margin-hint-checking::before, .margin-pill * { animation: none !important; transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .margin-hint-surface, .margin-pill { background: var(--vscode-editorWidget-background); backdrop-filter: none; } }
 
-/* Inline tutoring. Only one surface is visible, even during a guided step. */
+/* The bubble is what the buddy says. One is visible at a time, even during a guided step. */
 .margin-note {
-	--margin-note-accent: var(--vscode-textLink-foreground);
+	--margin-note-fill: var(--margin-buddy);
+	--margin-note-ink: var(--vscode-editorWidget-foreground);
 	box-sizing: border-box;
 	max-width: 100%;
-	font: var(--vscode-fontSize-label1)/1.5 var(--vscode-font-family);
-	color: var(--vscode-editorWidget-foreground);
+	font: 13px/1.45 -apple-system, BlinkMacSystemFont, var(--vscode-font-family);
+	color: var(--margin-note-ink);
 	overflow-wrap: anywhere;
 	white-space: normal;
 }
 .margin-note[hidden], .margin-note [hidden] { display: none !important; }
-.margin-note.problem { --margin-note-accent: var(--vscode-editorWarning-foreground); }
-.margin-note.cleared { --margin-note-accent: var(--vscode-testing-iconPassed); }
+.margin-note.problem { --margin-note-fill: var(--margin-problem); }
+.margin-note.cleared { --margin-note-fill: var(--margin-cleared); }
 .margin-note.floating {
+	--margin-note-ink: var(--margin-buddy-ink);
 	position: absolute;
 	z-index: 19;
 	width: max-content;
-	border-radius: var(--vscode-cornerRadius-xLarge);
+	border-radius: 16px;
 	isolation: isolate;
 }
+.margin-note.floating.problem { --margin-note-ink: var(--margin-problem-ink); }
+.margin-note.floating.cleared { --margin-note-ink: var(--margin-cleared-ink); }
+/* The corner nearest the buddy is tight, like the tail of a speech bubble. */
+.margin-note.floating[data-tail="tl"] { border-top-left-radius: 5px; }
+.margin-note.floating[data-tail="tr"] { border-top-right-radius: 5px; }
+.margin-note.floating[data-tail="bl"] { border-bottom-left-radius: 5px; }
+.margin-note.floating[data-tail="br"] { border-bottom-right-radius: 5px; }
 .margin-note-content {
-	padding: var(--vscode-spacing-size80) var(--vscode-spacing-size120) var(--vscode-spacing-size100);
+	padding: 9px 10px 10px 13px;
 	box-sizing: border-box;
 	border-radius: inherit;
 	overflow: auto;
@@ -164,76 +209,80 @@
 	inset: 0;
 	z-index: -1;
 	border-radius: inherit;
-	background: color-mix(in srgb, var(--margin-note-accent) 5%, var(--vscode-editorWidget-background));
-	border: var(--vscode-strokeThickness) solid color-mix(in srgb, var(--margin-note-accent) 42%, var(--vscode-editorWidget-background));
-	box-shadow: 0 5px 18px var(--vscode-widget-shadow);
+	background: linear-gradient(165deg, var(--margin-note-fill) 35%, color-mix(in srgb, var(--margin-note-fill) 86%, #000));
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--margin-note-fill) 40%, transparent), 0 2px 6px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .24);
 }
-.margin-note .margin-note-why {
-	border: 0;
-	border-radius: var(--vscode-cornerRadius-medium);
-	background: transparent;
-	color: var(--vscode-textLink-foreground);
-	font: var(--vscode-fontSize-label2)/1.55 var(--vscode-font-family);
-	padding: 0 var(--vscode-spacing-size40);
-	white-space: nowrap;
-	margin-left: auto;
-	cursor: pointer;
-}
-.margin-note .margin-note-why:hover { background: var(--vscode-toolbar-hoverBackground); }
-.margin-note .margin-note-why:focus-visible { outline: var(--vscode-strokeThickness) solid var(--vscode-focusBorder); }
-.margin-note .margin-note-why:not([hidden]) + .margin-note-close { margin-left: 0; }
-.margin-note .margin-note-detail {
-	margin-top: var(--vscode-spacing-size60);
-	padding-top: var(--vscode-spacing-size60);
-	border-top: var(--vscode-strokeThickness) solid var(--vscode-editorWidget-border, var(--vscode-widget-border));
-	white-space: normal;
-}
-.margin-note-example mark {
-	color: var(--vscode-textLink-foreground);
-	font-weight: var(--vscode-fontWeight-semiBold);
-	background: color-mix(in srgb, var(--vscode-textLink-foreground) 15%, transparent);
-	border-radius: var(--vscode-cornerRadius-small);
-}
-.margin-note-header { display: flex; align-items: center; gap: var(--vscode-spacing-size60); color: var(--margin-note-accent); }
-.margin-note-header .codicon { flex-shrink: 0; font-size: var(--vscode-codiconFontSize); }
-.margin-note-location { flex-shrink: 0; font-weight: var(--vscode-fontWeight-semiBold); }
-.margin-note-source {
-	font-size: var(--vscode-fontSize-label2);
-	color: var(--vscode-descriptionForeground);
-	text-overflow: ellipsis;
-	overflow: hidden;
-	white-space: nowrap;
-}
+.margin-note-header { display: flex; align-items: flex-start; gap: 7px; }
+.margin-note-header .codicon { flex-shrink: 0; margin-top: 2px; font-size: 14px; color: var(--margin-note-fill); }
+.margin-note.floating .margin-note-header .codicon { color: inherit; }
+.margin-note.floating:not(.problem, .cleared) .margin-note-header > .codicon-lightbulb { display: none; }
+.margin-note-message { flex: 1; min-width: 0; font-weight: 500; }
+.margin-note.floating .margin-note-message { font-weight: 600; letter-spacing: -.003em; }
 .margin-note .margin-note-close {
 	display: grid;
 	place-items: center;
-	margin-left: auto;
-	width: var(--vscode-spacing-size200);
-	height: var(--vscode-spacing-size200);
-	border: none;
-	background: transparent;
-	color: var(--vscode-descriptionForeground);
-	cursor: pointer;
-	border-radius: var(--vscode-cornerRadius-small);
+	flex-shrink: 0;
+	width: 20px;
+	height: 20px;
+	margin: -1px -3px 0 0;
 	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	color: color-mix(in srgb, var(--margin-note-ink) 72%, transparent);
+	font-size: 13px;
+	cursor: pointer;
+	transition: background-color 130ms ease-out, color 130ms ease-out;
 }
-.margin-note .margin-note-close:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
-.margin-note .margin-note-close:focus-visible { outline: var(--vscode-strokeThickness) solid var(--vscode-focusBorder); }
-.margin-note-message { margin-top: var(--vscode-spacing-size40); }
+.margin-note .margin-note-close:hover { color: var(--margin-note-ink); background: color-mix(in srgb, var(--margin-note-ink) 18%, transparent); }
 .margin-note-example {
 	display: block;
-	margin-top: var(--vscode-spacing-size60);
-	padding: var(--vscode-spacing-size40) var(--vscode-spacing-size80);
-	background: var(--vscode-textCodeBlock-background);
-	color: var(--vscode-editor-foreground);
-	border-radius: var(--vscode-cornerRadius-medium);
-	font: var(--vscode-fontSize-label1)/1.5 var(--vscode-editor-font-family, Menlo, monospace);
+	margin-top: 8px;
+	padding: 5px 9px;
+	border-radius: 9px;
+	background: color-mix(in srgb, var(--margin-note-ink) 14%, transparent);
+	color: inherit;
+	font: 12px/1.5 var(--vscode-editor-font-family, Menlo, monospace);
 	white-space: pre-wrap;
 }
+.margin-note-example mark {
+	padding: 0 1px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--margin-note-ink) 30%, transparent);
+	color: inherit;
+	font-weight: 700;
+}
+.margin-note .margin-note-detail {
+	margin-top: 9px;
+	padding-top: 8px;
+	border-top: 1px solid color-mix(in srgb, var(--margin-note-ink) 24%, transparent);
+	white-space: normal;
+}
+.margin-note-footer { display: flex; align-items: center; gap: 8px; margin-top: 9px; min-width: 0; }
+.margin-note .margin-note-why {
+	flex-shrink: 0;
+	padding: 1px 10px;
+	border: 0;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--margin-note-ink) 18%, transparent);
+	color: inherit;
+	font: 600 11.5px/19px -apple-system, BlinkMacSystemFont, var(--vscode-font-family);
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 130ms ease-out, transform 100ms cubic-bezier(.2, .8, .2, 1);
+}
+.margin-note .margin-note-why:hover { background: color-mix(in srgb, var(--margin-note-ink) 28%, transparent); }
+.margin-note .margin-note-why:active { transform: scale(.95); }
+.margin-note .margin-note-why:focus-visible, .margin-note .margin-note-close:focus-visible { outline: 2px solid var(--margin-note-ink); outline-offset: 1px; }
+.margin-note-location, .margin-note-source { font-size: 11px; white-space: nowrap; color: color-mix(in srgb, var(--margin-note-ink) 76%, transparent); }
+.margin-note-location { flex-shrink: 0; font-weight: 600; }
+.margin-note-source { overflow: hidden; text-overflow: ellipsis; }
+.margin-note.floating .margin-note-location { display: none; }
+.margin-note.floating:not(.problem) .margin-note-source { display: none; }
 .margin-hint .margin-note {
 	margin-top: var(--vscode-spacing-size80);
-	border-radius: var(--vscode-cornerRadius-medium);
-	background: color-mix(in srgb, var(--margin-note-accent) 7%, transparent);
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--margin-note-fill) 10%, transparent);
 }
 .margin-hint-code.matching .margin-example-prefix {
 	color: var(--vscode-textLink-foreground);
@@ -248,11 +297,34 @@
 .margin-hint-code.matched { border-color: color-mix(in srgb, var(--vscode-testing-iconPassed) 45%, transparent); }
 .margin-hint-header .margin-hint-checking { overflow: hidden; min-width: 0; }
 .margin-hint-header .margin-hint-checking::before { flex-shrink: 0; }
-.hc-black .margin-note.floating .margin-note-surface, .hc-light .margin-note.floating .margin-note-surface { border-color: var(--vscode-contrastBorder); background: var(--vscode-editorWidget-background); box-shadow: none; }
-.hc-black .margin-pointer-mark svg, .hc-light .margin-pointer-mark svg { filter: none; }
+.hc-black .margin-note.floating, .hc-light .margin-note.floating { --margin-note-ink: var(--vscode-editorWidget-foreground); }
+.hc-black .margin-note.floating .margin-note-surface, .hc-light .margin-note.floating .margin-note-surface { border: 1px solid var(--vscode-contrastBorder); background: var(--vscode-editorWidget-background); box-shadow: none; }
+.hc-black .margin-pointer-body svg, .hc-light .margin-pointer-body svg, .hc-black .margin-pointer-busy, .hc-light .margin-pointer-busy { filter: none; }
 .hc-black .margin-note-example mark, .hc-light .margin-note-example mark { text-decoration: underline; }
-.monaco-reduce-motion .margin-hint, .monaco-reduce-motion .margin-pill { transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .margin-hint, .margin-pill { transition: none !important; } }
-@media (prefers-reduced-transparency: reduce) { .margin-pointer-mark svg { filter: none; } }
-@media (forced-colors: active) { .margin-pointer path { fill: Highlight; stroke: Canvas; } }
+.monaco-reduce-motion .margin-hint, .monaco-reduce-motion .margin-pill, .monaco-reduce-motion .margin-pointer, .monaco-reduce-motion .margin-pointer *, .monaco-reduce-motion .margin-note * { transition: none !important; }
+.monaco-reduce-motion .margin-pointer.busy .margin-pointer-busy { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+	.margin-hint, .margin-pill, .margin-pointer, .margin-pointer *, .margin-note * { transition: none !important; }
+	.margin-pointer.busy .margin-pointer-busy { animation: none; }
+}
+@media (prefers-reduced-transparency: reduce) { .margin-pointer-body svg, .margin-pointer-busy { filter: none; } }
+@media (forced-colors: active) {
+	.margin-pointer path { fill: Highlight; stroke: Highlight; }
+	.margin-note.floating .margin-note-surface { border: 1px solid CanvasText; background: Canvas; box-shadow: none; }
+	.margin-note.floating { --margin-note-ink: CanvasText; }
+}
 .hc-black .margin-example-prefix, .hc-light .margin-example-prefix { text-decoration: underline; }
+
+/* Marks on the learner's own code: keep (underline), replace (circle) and insert (ring). */
+.margin-marks { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9; }
+.margin-mark { position: absolute; --margin-mark-color: var(--margin-buddy); --margin-mark-light: var(--margin-buddy-light); --margin-mark-ink: var(--margin-buddy-ink); }
+.margin-mark[data-kind="keep"] { --margin-mark-color: var(--margin-cleared); --margin-mark-light: var(--margin-cleared-light); --margin-mark-ink: var(--margin-cleared-ink); }
+.margin-mark[data-kind="replace"] { --margin-mark-color: var(--margin-problem); --margin-mark-light: var(--margin-problem-light); --margin-mark-ink: var(--margin-problem-ink); }
+.margin-mark-stroke { position: absolute; box-sizing: border-box; }
+.margin-mark[data-kind="keep"] > .margin-mark-stroke { left: 0; right: 0; bottom: -2px; height: 3px; border-radius: 3px; transform-origin: left center; background: linear-gradient(90deg, var(--margin-mark-light), var(--margin-mark-color)); box-shadow: 0 0 8px color-mix(in srgb, var(--margin-mark-color) 55%, transparent); }
+.margin-mark[data-kind="replace"] > .margin-mark-stroke { inset: -2px -6px; border: 2px solid var(--margin-mark-color); border-radius: 999px; background: color-mix(in srgb, var(--margin-mark-color) 13%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--margin-mark-color) 40%, transparent); }
+.margin-mark[data-kind="insert"] > .margin-mark-stroke { left: -7px; top: calc(50% - 7px); width: 14px; height: 14px; border: 2px solid var(--margin-mark-color); border-radius: 50%; background: radial-gradient(circle, var(--margin-mark-light) 0 2.5px, color-mix(in srgb, var(--margin-mark-color) 16%, transparent) 3px); box-shadow: 0 0 12px color-mix(in srgb, var(--margin-mark-color) 65%, transparent); }
+/* The label sits above its mark, clear of the pointer and the bubble that live at the end of the line. */
+.margin-mark-label { position: absolute; left: -6px; bottom: calc(100% + 3px); transform-origin: left bottom; padding: 2px 9px; border-radius: 999px 999px 999px 5px; white-space: nowrap; font: 600 11px/1.5 ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, sans-serif; color: var(--margin-mark-ink); background: linear-gradient(135deg, var(--margin-mark-light), var(--margin-mark-color)); box-shadow: 0 4px 14px color-mix(in srgb, var(--margin-mark-color) 38%, transparent); }
+.monaco-workbench.hc-black .margin-mark-stroke, .monaco-workbench.hc-light .margin-mark-stroke { box-shadow: none; background: none; border: 2px solid var(--vscode-contrastActiveBorder); }
+.monaco-workbench.hc-black .margin-mark-label, .monaco-workbench.hc-light .margin-mark-label { background: var(--vscode-editorWidget-background); color: var(--vscode-editorWidget-foreground); border: 1px solid var(--vscode-contrastBorder); box-shadow: none; }

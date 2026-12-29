@@ -76,6 +76,8 @@ export class MarginHint extends Disposable {
 	private copiedTimer?: ReturnType<typeof setTimeout>;
 	private matched = 0;
 	private editing = false;
+	/** Milliseconds until the pointer lands on its line. The card opens as it arrives. */
+	private arrival = 0;
 
 	constructor(
 		readonly editor: ICodeEditor,
@@ -150,8 +152,9 @@ export class MarginHint extends Disposable {
 		this._register(toDisposable(() => observer.disconnect()));
 		this.updateTransparency(); this.render(); this.chooseSide(); this.layout(false, false, arrivingFrom);
 		this.surface.style.transformOrigin = this.rect && this.pointer.position && this.pointer.position.y > this.rect.y + this.rect.height / 2 ? 'bottom left' : 'top left';
-		this.animate(this.surface, [{ opacity: 0, transform: 'scale(.48,.56)' }, { opacity: 1, transform: 'none' }], 265, settle, 50);
-		this.animate(this.folded ? this.pill : this.content, [{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], 175, settle, 110);
+		const landing = Math.max(40, this.arrival - 70);
+		this.animate(this.surface, [{ opacity: 0, transform: 'scale(.36)' }, { opacity: 1, transform: 'scale(1.03)', offset: .6 }, { opacity: 1, transform: 'none' }], 360, 'cubic-bezier(.22,.9,.32,1)', landing);
+		this.animate(this.folded ? this.pill : this.content, [{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], 200, settle, landing + 110);
 	}
 
 	get quote(): string { return this.guide.quote?.trim() || ''; }
@@ -307,7 +310,7 @@ export class MarginHint extends Disposable {
 		const line = Math.max(1, Math.min(this.line, model.getLineCount()));
 		const source = lineRect(this.editor, line, bounds);
 		const tip = !this.editing && source && lineTipPosition(this.editor, line, bounds, source);
-		if (tip) { this.pointer.move(tip, this.guide.success || this.codeBlock.classList.contains('matched') ? 'cleared' : 'teach', snap, from); }
+		if (tip) { this.arrival = this.pointer.move(tip, this.guide.success || this.codeBlock.classList.contains('matched') ? 'cleared' : 'teach', snap, from); }
 		else { this.pointer.hide(); }
 		const { width, height } = this.size;
 		if (!width || !height) { return; }

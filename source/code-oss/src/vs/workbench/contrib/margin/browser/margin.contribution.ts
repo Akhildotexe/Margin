@@ -10,13 +10,25 @@ import { getCodeEditor } from '../../../../editor/browser/editorBrowser.js';
 import { Range } from '../../../../editor/common/core/range.js';
 import { ITextModel } from '../../../../editor/common/model.js';
 import { KeyCode } from '../../../../base/common/keyCodes.js';
-import { localize } from '../../../../nls.js';
+import { localize, localize2 } from '../../../../nls.js';
+import { MenuId, MenuRegistry } from '../../../../platform/actions/common/actions.js';
 import { IContextKeyService, RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
 import { KeybindingsRegistry, KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IAccessibilityService } from '../../../../platform/accessibility/common/accessibility.js';
 import { IClipboardService } from '../../../../platform/clipboard/common/clipboardService.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
+import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
+import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
+import { IMarkerService } from '../../../../platform/markers/common/markers.js';
+import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
+import { ILanguageService } from '../../../../editor/common/languages/language.js';
+import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
+import { ISCMService } from '../../scm/common/scm.js';
+import { MarginBar } from './marginBar.js';
+import { MarginGlance } from './marginGlance.js';
+import { MarginVitalsReading } from './marginVitals.js';
+import { IWorkbenchEnvironmentService } from '../../../services/environment/common/environmentService.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
 import { registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
@@ -26,7 +38,10 @@ import { MarginGuidance, MarginHint } from './marginHint.js';
 import { MarginTyping } from './marginNote.js';
 import { MarginPill, MarginStatus, marginStates } from './marginPill.js';
 import { Point } from './marginPlacement.js';
+import { MarginSpotlight } from './marginSpotlight.js';
+import { MarginConnection, MarginWelcome } from './marginWelcome.js';
 import './margin.css';
+import './marginShell.css';
 
 interface MarginTarget {
 	action?: string;
@@ -51,17 +66,20 @@ const targets: Record<string, string> = {
 const panelTargets = new Set(['terminal', 'problems', 'output', 'debugConsole']);
 /** Well-known controls resolved from the live workbench DOM, first visible match wins. */
 const selectors: Record<string, string[]> = {
-	commandCenter: ['.command-center .command-center-quick-pick', '.command-center-center', '.command-center'],
+	commandCenter: ['.margin-bar-search', '.command-center .command-center-quick-pick', '.command-center-center', '.command-center'],
 	quickInput: ['.quick-input-widget .quick-input-box input', '.quick-input-widget'],
-	manage: ['.part.activitybar .action-item[aria-label^="Manage"]', '.action-item[aria-label^="Manage"]'],
+	manage: ['.margin-bar-settings', '.part.activitybar .action-item[aria-label^="Manage"]', '.action-item[aria-label^="Manage"]'],
 	accounts: ['.part.activitybar .action-item[aria-label^="Accounts"]', '.action-item[aria-label^="Accounts"]'],
 	settingsSearch: ['.settings-editor .suggest-input-container', '.settings-editor .settings-header-widget'],
 	editorTabs: ['.editor-group-container.active .tabs-container', '.tabs-container'],
-	statusBar: ['.part.statusbar'],
+	statusBar: ['.margin-glance', '.part.statusbar'],
 };
 const below = new Set(['commandCenter', 'quickInput', 'editorTabs']);
 
 /** Adds contextual teaching to the real workbench while keeping editor ownership intact. */
+const welcomeDoneKey = 'margin.welcome.done';
+const profileNameKey = 'margin.profile.name';
+
 class MarginWorkbenchContribution extends Disposable {
 	static readonly ID = 'workbench.contrib.margin';
 	private readonly annotation = this._register(new MutableDisposable<DisposableStore>());
@@ -75,6 +93,9 @@ class MarginWorkbenchContribution extends Disposable {
 	private status: MarginStatus = { state: 'idle' };
 	private readonly hintFocused: ReturnType<typeof MarginHintFocused.bindTo>;
 
+	private readonly welcome = this._register(new MutableDisposable<MarginWelcome>());
+	private connection: MarginConnection = {};
+
 	constructor(
 		@IEditorService private readonly editorService: IEditorService,
 		@ICommandService private readonly commandService: ICommandService,
@@ -83,8 +104,24 @@ class MarginWorkbenchContribution extends Disposable {
 		@IAccessibilityService private readonly accessibilityService: IAccessibilityService,
 		@IClipboardService private readonly clipboardService: IClipboardService,
 		@IContextKeyService contextKeyService: IContextKeyService,
+		@IStorageService private readonly storageService: IStorageService,
+		@IQuickInputService quickInputService: IQuickInputService,
+		@IWorkbenchEnvironmentService environmentService: IWorkbenchEnvironmentService,
+		@IPaneCompositePartService paneCompositeService: IPaneCompositePartService,
+		@ISCMService scmService: ISCMService,
+		@IWorkspaceContextService workspaceService: IWorkspaceContextService,
+		@IMarkerService markerService: IMarkerService,
+		@ILanguageService languageService: ILanguageService,
 	) {
 		super();
+		const bar = this._register(new MarginBar(layoutService, paneCompositeService, commandService, scmService, workspaceService, hoverService));
+		this._register(CommandsRegistry.registerCommand('margin.internal.vitals', (_accessor, reading: MarginVitalsReading) => bar.vitals.set(reading)));
+		this._register(new MarginGlance(layoutService, editorService, markerService, languageService, commandService, hoverService));
+		this._register(new MarginSpotlight(quickInputService, commandService, layoutService));
+		this._register(CommandsRegistry.registerCommand('margin.internal.connection', (_accessor, connection: MarginConnection) => { this.connection = connection && typeof connection === 'object' ? connection : {}; this.welcome.value?.setConnection(this.connection); }));
+		this._register(CommandsRegistry.registerCommand('margin.welcome', () => this.showWelcome()));
+		this._register(MenuRegistry.appendMenuItem(MenuId.CommandPalette, { command: { id: 'margin.welcome', title: localize2('margin.welcome.command', "Margin: Show Welcome") } }));
+		if (!environmentService.skipWelcome && !storageService.getBoolean(welcomeDoneKey, StorageScope.APPLICATION, false)) { this.showWelcome(); }
 		this.hintFocused = MarginHintFocused.bindTo(contextKeyService);
 		// Escape must reach the card even when the workbench dispatcher would otherwise claim it.
 		this._register(KeybindingsRegistry.registerCommandAndKeybindingRule({
@@ -97,7 +134,7 @@ class MarginWorkbenchContribution extends Disposable {
 		this._register(CommandsRegistry.registerCommand('margin.internal.settle', (_accessor, args?: { dismiss?: boolean }) => this.settle(args)));
 		this._register(CommandsRegistry.registerCommand('margin.internal.status', (_accessor, status: MarginStatus) => this.setStatus(status)));
 		this._register(CommandsRegistry.registerCommand('margin.internal.pointAt', (_accessor, target: MarginTarget) => this.pointAt(target)));
-		this._register(this.editorService.onDidActiveEditorChange(() => { this.pill?.setTyping(undefined); this.annotation.clear(); this.spotlight.clear(); this.attachPill(); }));
+		this._register(this.editorService.onDidActiveEditorChange(() => { this.pill?.setTyping(undefined); this.annotation.clear(); this.spotlight.clear(); this.attachPill(); this.easeEditorIn(); }));
 		this.attachPill();
 	}
 
@@ -166,6 +203,23 @@ class MarginWorkbenchContribution extends Disposable {
 		this.hint?.setPending(status.state === 'thinking' && !!this.status.checking);
 	}
 
+	private showWelcome(): void {
+		const welcome = new MarginWelcome(this.layoutService.mainContainer, this.storageService.get(profileNameKey, StorageScope.APPLICATION, ''), this.commandService, this.accessibilityService, name => {
+			this.storageService.store(welcomeDoneKey, true, StorageScope.APPLICATION, StorageTarget.USER);
+			this.storageService.store(profileNameKey, name, StorageScope.APPLICATION, StorageTarget.USER);
+			this.welcome.clear();
+		});
+		welcome.setConnection(this.connection);
+		this.welcome.value = welcome;
+	}
+
+	/** A file that comes forward fades in, so switching tabs feels like one surface changing and not a cut. */
+	private easeEditorIn(): void {
+		const container = getCodeEditor(this.editorService.activeTextEditorControl)?.getDomNode();
+		if (!container || this.accessibilityService.isMotionReduced()) { return; }
+		container.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 190, easing: 'cubic-bezier(.22, .9, .32, 1)' });
+	}
+
 	private setTyping(feedback: MarginTyping): boolean {
 		const editor = getCodeEditor(this.editorService.activeTextEditorControl);
 		const model = editor?.getModel();
@@ -174,7 +228,7 @@ class MarginWorkbenchContribution extends Disposable {
 		if (note && (!Number.isInteger(note.line) || note.line < 1 || note.line > model.getLineCount() ||
 			!['tip', 'problem', 'cleared'].includes(note.kind) || typeof note.message !== 'string' ||
 			(note.example !== undefined && typeof note.example !== 'string') || (note.source !== undefined && typeof note.source !== 'string') ||
-			(note.detail !== undefined && typeof note.detail !== 'string'))) { return false; }
+			(note.detail !== undefined && typeof note.detail !== 'string') || (note.marks !== undefined && !Array.isArray(note.marks)))) { return false; }
 		if (this.hint?.editor === editor) {
 			this.hint.setTyping(feedback);
 		} else if (this.pill?.editor === editor) {
@@ -232,7 +286,8 @@ class MarginWorkbenchContribution extends Disposable {
 		if (!kind) { return 'unavailable'; }
 		const window = getActiveWindow();
 		const isPanel = panelTargets.has(request.target);
-		if (kind === 'marker') { this.layoutService.setPartHidden(false, isPanel ? Parts.PANEL_PART : request.target === 'tutor' ? Parts.AUXILIARYBAR_PART : Parts.ACTIVITYBAR_PART); }
+		// The places of the side pane live in Margin's top bar, which is always showing.
+		if (kind === 'marker' && (isPanel || request.target === 'tutor')) { this.layoutService.setPartHidden(false, isPanel ? Parts.PANEL_PART : Parts.AUXILIARYBAR_PART); }
 		const store = new DisposableStore();
 		this.spotlight.value = store;
 		let cancelled = false;

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ICodeEditor } from '../../../../editor/browser/editorBrowser.js';
+import { MarginMark, MarkBox } from './marginMarks.js';
 import { Point, pointAtLine, PopupRect } from './marginPlacement.js';
 
 /** Editor-local bounds exclude the gutter, minimap and scrollbars. */
@@ -50,4 +51,22 @@ export function nearbyText(editor: ICodeEditor, line: number, bounds: PopupRect,
 		if (rect) { result.push(rect); }
 	}
 	return result;
+}
+
+/** Resolve marks to editor-local boxes. A mark that is malformed, wrapped or outside the visible code is left out. */
+export function markBoxes(editor: ICodeEditor, marks: readonly MarginMark[] | undefined, bounds: PopupRect): MarkBox[] {
+	const model = editor.getModel();
+	const boxes: MarkBox[] = [];
+	for (const mark of Array.isArray(marks) ? marks.slice(0, 6) : []) {
+		if (!model || !mark || !['keep', 'replace', 'insert'].includes(mark.kind) || !Number.isInteger(mark.line) || !Number.isInteger(mark.startColumn) || mark.line < 1 || mark.line > model.getLineCount()) { continue; }
+		const max = model.getLineMaxColumn(mark.line);
+		const startColumn = Math.min(Math.max(1, mark.startColumn), max);
+		const endColumn = mark.kind === 'insert' ? startColumn : Math.min(Math.max(startColumn, Number.isInteger(mark.endColumn) ? mark.endColumn! : max), max);
+		const start = editor.getScrolledVisiblePosition({ lineNumber: mark.line, column: startColumn });
+		const end = editor.getScrolledVisiblePosition({ lineNumber: mark.line, column: endColumn });
+		if (!start || !end || start.top !== end.top || start.top < bounds.y || start.top + start.height > bounds.y + bounds.height || start.left < bounds.x || end.left > bounds.x + bounds.width) { continue; }
+		const label = typeof mark.label === 'string' ? mark.label.slice(0, 40) : undefined;
+		boxes.push({ key: typeof mark.id === 'string' ? mark.id : `${mark.kind}:${mark.line}:${startColumn}:${endColumn}`, kind: mark.kind, label, x: start.left, y: start.top, width: end.left - start.left, height: start.height });
+	}
+	return boxes;
 }
